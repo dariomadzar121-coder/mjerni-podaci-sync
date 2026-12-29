@@ -55,12 +55,31 @@ def download_hep_files(user: str, password: str, omm: str):
 
         download_btn.wait_for(state="visible", timeout=10000)
 
-        # Preuzmi datoteku za P+ (potrošnja)
+        # 1. Preuzmi P+ (potrošnja)
         with page.expect_download(timeout=25000) as dl1_info:
             download_btn.click()
         dl1 = dl1_info.value
         dl1.save_as(os.path.join(DOWNLOAD_DIR, "potrosnja_P_plus.xlsx"))
         print("Skinuto P+:", dl1.suggested_filename)
+
+        # 2. Pokušaj prebaciti na P- (proizvodnja) i preuzeti drugu datoteku
+        try:
+            if p_select.count() > 0:
+                p_select.locator(".ng-arrow-wrapper, .ng-value-container, input[role='combobox']").first.click(
+                    timeout=5000
+                )
+                page.wait_for_timeout(600)
+                minus_opt = page.locator(".ng-dropdown-panel .ng-option").filter(has_text="P-").first
+                if minus_opt.count() > 0:
+                    minus_opt.click(timeout=5000)
+                    page.wait_for_timeout(2500)
+                    with page.expect_download(timeout=20000) as dl2_info:
+                        download_btn.click()
+                    dl2 = dl2_info.value
+                    dl2.save_as(os.path.join(DOWNLOAD_DIR, "proizvodnja_P_minus.xlsx"))
+                    print("Skinuto P-:", dl2.suggested_filename)
+        except Exception as e:
+            print("Napomena kod P-:", e)
 
 
 def parse_number(val) -> float:
@@ -233,6 +252,7 @@ def read_xlsx_files(folder: str):
     proizvodnja_vt = 0.0
     proizvodnja_nt = 0.0
     datoteke_info = []
+    unrecognized_logged = 0
 
     for path in sorted(files):
         wb = load_workbook(path, data_only=True)
@@ -251,102 +271,3 @@ def read_xlsx_files(folder: str):
             ):
                 headers = row_str
                 header_row_idx = idx
-                break
-
-        if not headers:
-            continue
-
-        obis_col = next(
-            (i for i, h in enumerate(headers) if "obis" in h.lower() or "registar" in h.lower() or "šifra" in h.lower()),
-            None,
-        )
-        # Prednost ima "Vrijednost energija" nad "Vrijednost snaga"
-        val_col = next(
-            (i for i, h in enumerate(headers) if "energija" in h.lower()),
-            None,
-        )
-        if val_col is None:
-            val_col = next(
-                (
-                    i
-                    for i, h in enumerate(headers)
-                    if ("vrijednost" in h.lower() and "snaga" not in h.lower())
-                    or "value" in h.lower()
-                    or "količina" in h.lower()
-                ),
-                None,
-            )
-        datum_col = next((i for i, h in enumerate(headers) if "datum" in h.lower()), None)
-        vrijeme_col = next((i for i, h in enumerate(headers) if "vrijeme" in h.lower()), None)
-
-        if val_col is None:
-            continue
-
-        file_sums = {}
-        for row in ws.iter_rows(min_row=header_row_idx + 1, values_only=True):
-            if not row or val_col >= len(row):
-                continue
-            val = parse_number(row[val_col])
-            if val == 0.0:
-                continue
-
-            obis = (
-                str(row[obis_col]).strip()
-                if obis_col is not None and obis_col < len(row) and row[obis_col]
-                else "NEPOZNATO"
-            )
-            raw_datum = row[datum_col] if datum_col is not None and datum_col < len(row) else None
-            raw_vrijeme = row[vrijeme_col] if vrijeme_col is not None and vrijeme_col < len(row) else None
-            dt = _parse_datum_time(raw_datum, raw_vrijeme)
-            tarifa = _odredi_tarifu(obis, dt)
-
-            key = (obis, tarifa)
-            if key not in file_sums:
-                file_sums[key] = {"kwh": 0.0, "count": 0}
-            file_sums[key]["kwh"] += val
-            file_sums[key]["count"] += 1
-
-            is_minus = (
-                ("A-" in obis.upper())
-                or ("P-" in obis.upper())
-                or ("minus" in os.path.basename(path).lower())
-            )
-            if is_minus:
-                if tarifa == "NT":
-                    proizvodnja_nt += val
-                else:
-                    proizvodnja_vt += val
-            else:
-                if tarifa == "NT":
-                    potrosnja_nt += val
-                else:
-                    potrosnja_vt += val
-
-        for (obis, tarifa), stats in file_sums.items():
-            datoteke_info.append(
-                {
-                    "datoteka": os.path.basename(path),
-                    "obis": obis,
-                    "tarifa": tarifa,
-                    "kwh": round(stats["kwh"], 3),
-                    "zapisa": stats["count"],
-                }
-            )
-
-    potrosnja_kwh = round(potrosnja_vt + potrosnja_nt, 3)
-    proizvodnja_kwh = round(proizvodnja_vt + proizvodnja_nt, 3)
-
-    return {
-        "potrosnja_kwh": potrosnja_kwh,
-        "potrosnja_vt_kwh": round(potrosnja_vt, 3),
-        "potrosnja_nt_kwh": round(potrosnja_nt, 3),
-        "proizvodnja_kwh": proizvodnja_kwh,
-        "proizvodnja_vt_kwh": round(proizvodnja_vt, 3),
-        "proizvodnja_nt_kwh": round(proizvodnja_nt, 3),
-        "razlika_plus_minus_kwh": round(potrosnja_kwh - proizvodnja_kwh, 3),
-        "izvori": datoteke_info,
-    }
-
-
-def main():
-    user = os
