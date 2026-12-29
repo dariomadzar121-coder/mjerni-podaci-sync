@@ -38,14 +38,19 @@ def download_hep_files(user: str, password: str, omm: str):
                 page.wait_for_timeout(1500)
             except Exception:
                 pass
-
-       # Pronađi gumb za preuzimanje iznad tablice (pored P+ izbornika)
+# Pronađi gumb za preuzimanje iznad tablice
         p_select = page.locator("ng-select").filter(has_text="P+").last
         if p_select.count() > 0:
-            # Gumb za preuzimanje nalazi se neposredno lijevo/ispred ng-select komponente u istom kontejneru
-            download_btn = p_select.locator("xpath=preceding::button[1] | xpath=preceding::*[self::a or self::div or self::span][@role='button' or contains(@class,'btn') or contains(@class,'download')][1]").first
+            header_box = p_select.locator("xpath=ancestor::*[2]")
+            download_btn = header_box.locator("button, a, [role='button']").first
         else:
-            download_btn = page.locator("button").filter(has_not_text="KRIVULJE").filter(has_not_text="REGISTRI").filter(has_not_text="OBRAČUN").first
+            download_btn = (
+                page.locator("button")
+                .filter(has_not_text="KRIVULJE")
+                .filter(has_not_text="REGISTRI")
+                .filter(has_not_text="OBRAČUN")
+                .first
+            )
 
         download_btn.wait_for(state="visible", timeout=10000)
 
