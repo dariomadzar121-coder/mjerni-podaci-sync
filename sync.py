@@ -91,8 +91,10 @@ def download_hep_files(user: str, password: str, omm: str):
     except Exception as e:
         print("Napomena kod P-:", e)
 
-    browser.close()
-
+    try:
+        browser.close()
+    except Exception:
+        pass
 
 def read_xlsx_files(folder: str):
     files = glob.glob(os.path.join(folder, "*.xlsx"))
