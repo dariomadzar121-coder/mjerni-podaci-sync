@@ -1,4 +1,4 @@
-name: Sync HEP & Solarman Data
+name: Sync HEP Data
 
 on:
   schedule:
@@ -22,26 +22,19 @@ jobs:
 
       - name: Instaliraj biblioteke
         run: |
-          pip install pandas openpyxl requests playwright
-          playwright install chromium
-          playwright install-deps chromium
+          pip install pandas openpyxl requests
 
-      - name: Pokreni skriptu za skidanje i čitanje
+      - name: Pokreni skriptu za HEP
         env:
           HEP_USER: ${{ secrets.HEP_USER }}
           HEP_PASS: ${{ secrets.HEP_PASS }}
           OMM: "900237175"
-          SOLARMAN_EMAIL: ${{ secrets.SOLARMAN_EMAIL }}
-          SOLARMAN_PASSWORD: ${{ secrets.SOLARMAN_PASSWORD }}
-          SOLARMAN_PLANT_ID: ${{ secrets.SOLARMAN_PLANT_ID }}
-          SOLARMAN_REFRESH_TOKEN: ${{ secrets.SOLARMAN_REFRESH_TOKEN }}
         run: |
           python hep_sync.py
-          python .github/workflows/sync.py
 
       - name: Spremi osvježene podatke
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add podaci.json data.json
-          git diff --staged --quiet || (git commit -m "Osvježi mjerne podatke" && git push)
+          git diff --staged --quiet || (git commit -m "Osvježi HEP mjerne podatke" && git push)
