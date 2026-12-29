@@ -45,7 +45,7 @@ def download_hep_files(user: str, password: str, omm: str):
         print("URL nakon prijave:", page.url)
         print("Naslov stranice:", page.title())
 
-        controls = page.locator("select, input, button, a, [role='button'], [role='tab']").all()
+       controls = page.locator("select, input, button, a, [role='button'], [role='tab']").all()
             ctrl_info = []
             for el in controls[:60]:
                 try:
