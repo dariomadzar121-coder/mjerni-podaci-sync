@@ -10,6 +10,21 @@ LOGIN_URL = "https://mjerenje.hep.hr"
 DOWNLOAD_DIR = "downloads"
 OUTPUT_FILE = "podaci.json"
 
+# Tarifni parametri prema računu (HEPI bijeli / E-K-N-BIJ1, PDV 13%)
+CIJENA_OPSKRBA_VT = 0.097189
+CIJENA_OPSKRBA_NT = 0.047688
+CIJENA_DISTR_VT = 0.044446
+CIJENA_DISTR_NT = 0.020514
+CIJENA_PRIJENOS_VT = 0.021256
+CIJENA_PRIJENOS_NT = 0.008175
+CIJENA_OIE = 0.013239
+CIJENA_SOLIDARNA = 0.003982
+UKLJUCI_POPUST_SOLIDARNA = True  # Na računu 11/2026 solidarna naknada je poništena popustom
+
+FIKS_OPSKRBA_MJ = 0.982
+FIKS_MJERNA_MJ = 1.983
+PDV_STOPA = 0.13
+
 
 def _find_download_button(page):
     p_select = page.locator("ng-select").filter(has_text="P+").last
@@ -58,7 +73,6 @@ def _click_p_minus_and_download(page):
     else:
         option.click(timeout=8000)
 
-    # Pričekaj da se tablica osvježi nakon promjene u P-
     page.wait_for_timeout(3500)
     try:
         page.wait_for_load_state("networkidle", timeout=8000)
@@ -89,11 +103,9 @@ def download_hep_files(user: str, password: str, omm: str):
         page.locator('button[type="submit"], input[type="submit"]').first.click()
         page.wait_for_load_state("networkidle")
 
-        # Pričekaj da se učita tablica i mjerno mjesto
         page.get_by_text("Datum", exact=False).first.wait_for(timeout=20000)
         page.wait_for_timeout(2000)
 
-        # Ako postoji više mjernih mjesta na listi, klikni ono koje odgovara OMM-u
         omm_item = page.locator(f"text=/{target_omm}/").first
         if omm_item.count() > 0:
             try:
@@ -105,14 +117,12 @@ def download_hep_files(user: str, password: str, omm: str):
         download_btn = _find_download_button(page)
         download_btn.wait_for(state="visible", timeout=15000)
 
-        # 1. Preuzmi P+ (potrošnja)
         with page.expect_download(timeout=25000) as dl1_info:
             download_btn.click()
         dl1 = dl1_info.value
         dl1.save_as(os.path.join(DOWNLOAD_DIR, "potrosnja_P_plus.xlsx"))
         print("Skinuto P+:", dl1.suggested_filename)
 
-        # 2. Prebaci na P- (proizvodnja) i preuzmi drugu datoteku
         try:
             _click_p_minus_and_download(page)
         except Exception as e:
@@ -174,7 +184,6 @@ def _parse_hep_date(raw_date) -> date | None:
     if not s:
         return None
 
-    # HEP zapis bez vodeće nule na danu: 1122026 -> 1.12.2026, 31122026 -> 31.12.2026
     if s.isdigit():
         if len(s) == 7:
             day, month, year = int(s[0]), int(s[1:3]), int(s[3:7])
@@ -269,17 +278,45 @@ def _odredi_tarifu(obis: str, dt: datetime | None) -> str:
     if dt is not None:
         minutes_from_midnight = dt.hour * 60 + dt.minute
         if _is_dst_hr(dt):
-            # Ljetno računanje: NT od 22:00 do 08:00
             if minutes_from_midnight >= 22 * 60 or minutes_from_midnight < 8 * 60:
                 return "NT"
             return "VT"
         else:
-            # Zimsko računanje: NT od 21:00 do 07:00
             if minutes_from_midnight >= 21 * 60 or minutes_from_midnight < 7 * 60:
                 return "NT"
             return "VT"
 
     return "VT"
+
+
+def _izracunaj_trosak(potrosnja_vt: float, potrosnja_nt: float, proizvodnja_vt: float, proizvodnja_nt: float):
+    neto_vt = round(potrosnja_vt - proizvodnja_vt, 3)
+    neto_nt = round(potrosnja_nt - proizvodnja_nt, 3)
+    neto_kwh = round(neto_vt + neto_nt, 3)
+
+    sol_efektivna = 0.0 if UKLJUCI_POPUST_SOLIDARNA else CIJENA_SOLIDARNA
+    jed_vt_bez_pdv = CIJENA_OPSKRBA_VT + CIJENA_DISTR_VT + CIJENA_PRIJENOS_VT + CIJENA_OIE + sol_efektivna
+    jed_nt_bez_pdv = CIJENA_OPSKRBA_NT + CIJENA_DISTR_NT + CIJENA_PRIJENOS_NT + CIJENA_OIE + sol_efektivna
+
+    jed_vt_sa_pdv = jed_vt_bez_pdv * (1.0 + PDV_STOPA)
+    jed_nt_sa_pdv = jed_nt_bez_pdv * (1.0 + PDV_STOPA)
+
+    trosak_vt_eur = round(neto_vt * jed_vt_sa_pdv, 2)
+    trosak_nt_eur = round(neto_nt * jed_nt_sa_pdv, 2)
+    fiksni_trosak_eur = round((FIKS_OPSKRBA_MJ + FIKS_MJERNA_MJ) * (1.0 + PDV_STOPA), 2)
+    ukupni_trosak_sa_pdv_eur = round(trosak_vt_eur + trosak_nt_eur + fiksni_trosak_eur, 2)
+
+    return {
+        "neto_kwh": neto_kwh,
+        "neto_vt_kwh": neto_vt,
+        "neto_nt_kwh": neto_nt,
+        "cijena_vt_eur_kwh": round(jed_vt_sa_pdv, 6),
+        "cijena_nt_eur_kwh": round(jed_nt_sa_pdv, 6),
+        "trosak_vt_eur": trosak_vt_eur,
+        "trosak_nt_eur": trosak_nt_eur,
+        "fiksni_trosak_eur": fiksni_trosak_eur,
+        "ukupni_trosak_sa_pdv_eur": ukupni_trosak_sa_pdv_eur,
+    }
 
 
 def read_xlsx_files(folder: str):
@@ -393,6 +430,7 @@ def read_xlsx_files(folder: str):
 
     potrosnja_kwh = round(potrosnja_vt + potrosnja_nt, 3)
     proizvodnja_kwh = round(proizvodnja_vt + proizvodnja_nt, 3)
+    obracun = _izracunaj_trosak(potrosnja_vt, potrosnja_nt, proizvodnja_vt, proizvodnja_nt)
 
     return {
         "potrosnja_kwh": potrosnja_kwh,
@@ -402,6 +440,7 @@ def read_xlsx_files(folder: str):
         "proizvodnja_vt_kwh": round(proizvodnja_vt, 3),
         "proizvodnja_nt_kwh": round(proizvodnja_nt, 3),
         "razlika_plus_minus_kwh": round(potrosnja_kwh - proizvodnja_kwh, 3),
+        **obracun,
         "izvori": datoteke_info,
     }
 
