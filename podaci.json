@@ -1,20 +1,27 @@
 {
   "omm": "900237175",
-  "potrosnja_kwh": 2963.432,
-  "potrosnja_vt_kwh": 2963.432,
-  "potrosnja_nt_kwh": 0.0,
+  "potrosnja_kwh": 740.858,
+  "potrosnja_vt_kwh": 521.96,
+  "potrosnja_nt_kwh": 218.898,
   "proizvodnja_kwh": 0.0,
   "proizvodnja_vt_kwh": 0.0,
   "proizvodnja_nt_kwh": 0.0,
-  "razlika_plus_minus_kwh": 2963.432,
+  "razlika_plus_minus_kwh": 740.858,
   "izvori": [
     {
       "datoteka": "potrosnja_P_plus.xlsx",
       "obis": "LP: A+_T0",
+      "tarifa": "NT",
+      "kwh": 218.898,
+      "zapisa": 1120
+    },
+    {
+      "datoteka": "potrosnja_P_plus.xlsx",
+      "obis": "LP: A+_T0",
       "tarifa": "VT",
-      "kwh": 2963.432,
-      "zapisa": 2648
+      "kwh": 521.96,
+      "zapisa": 1528
     }
   ],
-  "azurirano_utc": "2026-12-29T14:16:55.024365+00:00"
+  "azurirano_utc": "2026-12-29T14:30:24.604766+00:00"
 }
