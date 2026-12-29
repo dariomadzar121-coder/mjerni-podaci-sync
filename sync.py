@@ -35,13 +35,19 @@ def download_hep_files(user: str, password: str, omm: str):
         page = context.new_page()
 
         page.goto(LOGIN_URL, wait_until="networkidle")
-
         page.locator('input[type="text"], input[name*="user"], input[id*="user"]').first.fill(user)
         page.locator('input[type="password"]').first.fill(password)
         page.locator('button[type="submit"], input[type="submit"]').first.click()
         page.wait_for_load_state("networkidle")
+        page.wait_for_timeout(3000)
 
-        # Ovdje ide točan klik na izvoz / krivulju za odabrani OMM nakon prijave
+        print("URL nakon prijave:", page.url)
+        print("Naslov stranice:", page.title())
+
+        links = page.locator("a, button").all_inner_texts()
+        clean_links = [re.sub(r"\s+", " ", txt).strip() for txt in links if txt and txt.strip()]
+        print("Pronađeni elementi (a/button):", clean_links[:40])
+
         browser.close()
 
 
