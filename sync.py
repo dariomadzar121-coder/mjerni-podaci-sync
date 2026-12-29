@@ -70,22 +70,28 @@ def download_hep_files(user: str, password: str, omm: str):
         print("Skinuto P+:", dl1.suggested_filename)
 
       # 2. Prebaci na P- (proizvodnja) i preuzmi drugu datoteku
-        try:
-            toggle_btn = page.get_by_text("P+", exact=True).last
-            toggle_btn.click(timeout=5000)
-            page.wait_for_timeout(600)
+    try:
+        p_select = page.locator("ng-select").filter(has_text="P+").last
+        if p_select.count() > 0:
+            p_select.locator(".ng-arrow-wrapper, .ng-value-container, input[role='combobox']").first.click(timeout=5000)
+        else:
+            page.get_by_text("P+", exact=True).last.click(timeout=5000, force=True)
 
-            minus_opt = page.get_by_text("P-", exact=True).last
-            minus_opt.click(timeout=5000)
-            page.wait_for_timeout(2500)
+        page.wait_for_timeout(600)
 
-            with page.expect_download(timeout=15000) as dl2_info:
-                download_btn.click()
-            dl2 = dl2_info.value
-            dl2.save_as(os.path.join(DOWNLOAD_DIR, "proizvodnja_P_minus.xlsx"))
-            print("Skinuto P-:", dl2.suggested_filename)
-        except Exception as e:
-            print("Napomena kod P-:", e)
+        minus_opt = page.locator(".ng-dropdown-panel .ng-option").filter(has_text="P-").first
+        if minus_opt.count() == 0:
+            minus_opt = page.get_by_role("option", name=re.compile(r"P-", re.I)).first
+        minus_opt.click(timeout=5000)
+        page.wait_for_timeout(2500)
+
+        with page.expect_download(timeout=15000) as dl2_info:
+            download_btn.click()
+        dl2 = dl2_info.value
+        dl2.save_as(os.path.join(DOWNLOAD_DIR, "proizvodnja_P_minus.xlsx"))
+        print("Skinuto P-:", dl2.suggested_filename)
+    except Exception as e:
+        print("Napomena kod P-:", e)
 
         try:
             context.close()
