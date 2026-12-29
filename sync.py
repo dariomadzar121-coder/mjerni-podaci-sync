@@ -11,6 +11,49 @@ DOWNLOAD_DIR = "downloads"
 OUTPUT_FILE = "podaci.json"
 
 
+def _click_p_minus_and_download(page, download_btn):
+    # Pronađi ng-select koji trenutno prikazuje P+ (ili bilo koji ng-select s P+)
+    dropdown = page.locator("ng-select").filter(has_text="P+").last
+    if dropdown.count() == 0:
+        dropdown = page.locator("ng-select").last
+
+    if dropdown.count() == 0:
+        print("Napomena kod P-: nije pronađen ng-select za odabir P-.")
+        return
+
+    dropdown.scroll_into_view_if_needed(timeout=5000)
+    dropdown.click(timeout=8000)
+    page.wait_for_timeout(600)
+
+    # Pokušaj pronaći opciju P- u otvorenom izborniku
+    option = (
+        page.locator(".ng-dropdown-panel .ng-option, [role='option'], .ng-option")
+        .filter(has_text="P-")
+        .first
+    )
+    if option.count() == 0:
+        # Ponekad u izborniku piše nešto drugo vezano uz proizvodnju / minus
+        page.keyboard.press("ArrowDown")
+        page.wait_for_timeout(300)
+        page.keyboard.press("Enter")
+    else:
+        option.click(timeout=8000)
+
+    # Pričekaj da se tablica osvježi nakon promjene P+ -> P-
+    page.wait_for_timeout(2500)
+    try:
+        page.wait_for_load_state("networkidle", timeout=8000)
+    except Exception:
+        pass
+
+    download_btn.wait_for(state="visible", timeout=10000)
+    with page.expect_download(timeout=25000) as dl2_info:
+        download_btn.click()
+    dl2 = dl2_info.value
+    dl2.save_as(os.path.join(DOWNLOAD_DIR, "proizvodnja_P_minus.xlsx"))
+    print("Skinuto P-:", dl2.suggested_filename)
+
+
 def download_hep_files(user: str, password: str, omm: str):
     os.makedirs(DOWNLOAD_DIR, exist_ok=True)
     target_omm = omm.strip().lstrip("0")
@@ -62,22 +105,9 @@ def download_hep_files(user: str, password: str, omm: str):
         dl1.save_as(os.path.join(DOWNLOAD_DIR, "potrosnja_P_plus.xlsx"))
         print("Skinuto P+:", dl1.suggested_filename)
 
-        # 2. Pokušaj prebaciti na P- (proizvodnja) i preuzeti drugu datoteku
+        # 2. Prebaci na P- (proizvodnja) i preuzmi drugu datoteku
         try:
-            if p_select.count() > 0:
-                p_select.locator(".ng-arrow-wrapper, .ng-value-container, input[role='combobox']").first.click(
-                    timeout=5000
-                )
-                page.wait_for_timeout(600)
-                minus_opt = page.locator(".ng-dropdown-panel .ng-option").filter(has_text="P-").first
-                if minus_opt.count() > 0:
-                    minus_opt.click(timeout=5000)
-                    page.wait_for_timeout(2500)
-                    with page.expect_download(timeout=20000) as dl2_info:
-                        download_btn.click()
-                    dl2 = dl2_info.value
-                    dl2.save_as(os.path.join(DOWNLOAD_DIR, "proizvodnja_P_minus.xlsx"))
-                    print("Skinuto P-:", dl2.suggested_filename)
+            _click_p_minus_and_download(page, download_btn)
         except Exception as e:
             print("Napomena kod P-:", e)
 
@@ -393,4 +423,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(
