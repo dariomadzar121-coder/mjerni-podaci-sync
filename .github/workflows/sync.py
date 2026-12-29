@@ -60,6 +60,48 @@ def _dismiss_cookie_banner(page) -> None:
             pass
 
 
+def _dismiss_modal_dialog(page) -> None:
+    modal_selectors = [
+        '.ant-modal-wrap button:has-text("OK")',
+        '.ant-modal-wrap button:has-text("Ok")',
+        '.ant-modal-wrap button:has-text("Confirm")',
+        '.ant-modal-wrap button:has-text("Agree")',
+        '.ant-modal-wrap button:has-text("Accept")',
+        '.ant-modal-wrap button:has-text("Got it")',
+        '.ant-modal-wrap button:has-text("I understand")',
+        '.ant-modal-wrap button.ant-btn-primary',
+        '.ant-modal-wrap .ant-modal-close',
+        '.ant-modal-wrap button',
+    ]
+    for _ in range(3):
+        try:
+            wrap = page.locator(".ant-modal-wrap").first
+            if not wrap.is_visible(timeout=1000):
+                return
+        except Exception:
+            return
+
+        clicked = False
+        for sel in modal_selectors:
+            try:
+                btn = page.locator(sel).first
+                if btn.is_visible(timeout=1000):
+                    print(f"[Solarman debug] Zatvaram modal preko selektora: {sel}")
+                    btn.click(force=True, timeout=3000)
+                    page.wait_for_timeout(800)
+                    clicked = True
+                    break
+            except Exception:
+                pass
+
+        if not clicked:
+            try:
+                page.keyboard.press("Escape")
+                page.wait_for_timeout(600)
+            except Exception:
+                break
+
+
 def _get_solarman_token_via_browser(email: str, password: str) -> str:
     captured_token: dict[str, str] = {}
 
@@ -100,6 +142,7 @@ def _get_solarman_token_via_browser(email: str, password: str) -> str:
         page.wait_for_timeout(3000)
 
         _dismiss_cookie_banner(page)
+        _dismiss_modal_dialog(page)
 
         user_input = page.locator(
             'input[placeholder*="email" i], input[placeholder*="username" i], input[type="text"], input[type="email"]'
@@ -107,21 +150,21 @@ def _get_solarman_token_via_browser(email: str, password: str) -> str:
         pass_input = page.locator('input[placeholder*="Password" i], input[type="password"]').first
 
         user_input.wait_for(state="visible", timeout=20000)
-        user_input.click()
+        user_input.click(force=True)
         user_input.fill(email)
 
         pass_input.wait_for(state="visible", timeout=20000)
-        pass_input.click()
+        pass_input.click(force=True)
         pass_input.fill(password)
 
         _dismiss_cookie_banner(page)
+        _dismiss_modal_dialog(page)
 
         submit_btn = page.locator(
             '#xmzd\\ login\\ btn, button:has-text("Log in"), button[type="submit"]'
         ).first
         submit_btn.wait_for(state="visible", timeout=15000)
 
-        # Čekaj do 25s da Cloudflare prođe (Success!) i gumb Log in postane aktivan
         for i in range(25):
             cls = submit_btn.get_attribute("class") or ""
             disabled_attr = submit_btn.get_attribute("disabled")
