@@ -8,7 +8,6 @@
     :root {
       --bg: #0f172a;
       --card: #1e293b;
-      --card-2: #0b1220;
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #38bdf8;
@@ -17,9 +16,7 @@
       --border: rgba(148, 163, 184, 0.16);
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -30,10 +27,7 @@
       line-height: 1.45;
     }
 
-    .app {
-      max-width: 720px;
-      margin: 0 auto;
-    }
+    .app { max-width: 740px; margin: 0 auto; }
 
     .topbar {
       display: flex;
@@ -44,23 +38,11 @@
       margin-bottom: 16px;
     }
 
-    h1 {
-      margin: 0;
-      font-size: 1.3rem;
-    }
+    h1 { margin: 0; font-size: 1.3rem; }
 
-    .subtitle {
-      color: var(--muted);
-      font-size: 0.88rem;
-      margin-top: 2px;
-    }
+    .subtitle { color: var(--muted); font-size: 0.88rem; margin-top: 2px; }
 
-    .controls {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
+    .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
     button, .toggle-pill {
       background: var(--card);
@@ -72,9 +54,7 @@
       cursor: pointer;
     }
 
-    button:hover {
-      border-color: var(--accent);
-    }
+    button:hover { border-color: var(--accent); }
 
     .toggle-pill {
       display: inline-flex;
@@ -98,16 +78,42 @@
       letter-spacing: 0.04em;
     }
 
-    .hero-price {
-      font-size: 2.2rem;
-      font-weight: 700;
-      margin: 4px 0;
+    .hero-price { font-size: 2.2rem; font-weight: 700; margin: 4px 0; }
+
+    .hero-sub { color: #e2e8f0; font-size: 0.92rem; }
+
+    .saldo-card {
+      background: var(--card);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
     }
 
-    .hero-sub {
-      color: #e2e8f0;
-      font-size: 0.92rem;
+    .saldo-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
     }
+
+    .saldo-title { font-size: 0.86rem; color: var(--muted); font-weight: 600; }
+    .saldo-val { font-size: 1.65rem; font-weight: 700; }
+    .saldo-sub { font-size: 0.86rem; color: var(--muted); margin-top: 4px; }
+
+    .otkup-banner {
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      display: none;
+    }
+
+    .otkup-title { font-size: 0.86rem; color: #86efac; font-weight: 600; }
+    .otkup-val { font-size: 1.65rem; font-weight: 700; color: var(--green); margin: 2px 0; }
+    .otkup-sub { font-size: 0.88rem; color: #dcfce7; }
 
     .grid {
       display: grid;
@@ -123,54 +129,19 @@
       padding: 14px;
     }
 
-    .card-title {
-      font-size: 0.84rem;
-      color: var(--muted);
-      margin-bottom: 6px;
-    }
-
-    .card-value {
-      font-size: 1.4rem;
-      font-weight: 700;
-    }
-
-    .card-sub {
-      font-size: 0.86rem;
-      color: var(--muted);
-      margin-top: 6px;
-    }
+    .card-title { font-size: 0.84rem; color: var(--muted); margin-bottom: 6px; }
+    .card-value { font-size: 1.4rem; font-weight: 700; }
+    .card-sub { font-size: 0.86rem; color: var(--muted); margin-top: 6px; }
 
     .green { color: var(--green); }
     .amber { color: var(--amber); }
 
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 8px;
-      font-size: 0.9rem;
-    }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
-    th, td {
-      text-align: left;
-      padding: 8px 6px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    th {
-      color: var(--muted);
-      font-weight: 600;
-    }
-
-    td.num, th.num {
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .status {
-      font-size: 0.82rem;
-      color: var(--muted);
-      margin-top: 12px;
-    }
+    .status { font-size: 0.82rem; color: var(--muted); margin-top: 12px; }
 
     .error {
       background: rgba(239, 68, 68, 0.15);
@@ -202,9 +173,27 @@
     <div class="error" id="error-box"></div>
 
     <div class="hero">
-      <div class="hero-label">Procijenjeni trošak (sa 13% PDV-a + fiksno)</div>
+      <div class="hero-label" id="hero-label">Procijenjeni trošak mjeseca (sa 13% PDV-a + fiksno)</div>
       <div class="hero-price" id="ukupno-eur">— €</div>
       <div class="hero-sub" id="neto-ukupno-sub">Neto potrošnja: — kWh</div>
+    </div>
+
+    <div class="saldo-card">
+      <div class="saldo-top">
+        <div class="saldo-title" id="saldo-mjesec-label">Bilanca tekućeg mjeseca</div>
+        <div class="saldo-val" id="bilanca-mjeseca-eur">— €</div>
+      </div>
+      <div class="saldo-top" style="margin-top: 6px;">
+        <div class="saldo-title">Ukupni saldo (ažurno kroz mjesece)</div>
+        <div class="saldo-val" id="ukupni-saldo-eur">— €</div>
+      </div>
+      <div class="saldo-sub" id="saldo-detalj">Ažurira se automatski svaki dan prema podacima za mjesec.</div>
+    </div>
+
+    <div class="otkup-banner" id="otkup-box">
+      <div class="otkup-title">Otkup viška predane energije u tekućem mjesecu</div>
+      <div class="otkup-val" id="otkup-plus-eur">+0,00 €</div>
+      <div class="otkup-sub" id="otkup-detalj">Višak predaje: 0,000 kWh</div>
     </div>
 
     <div class="grid">
@@ -228,7 +217,7 @@
     </div>
 
     <div class="card">
-      <div class="card-title">Detaljan pregled (P+ potrošnja, P- proizvodnja, neto i €)</div>
+      <div class="card-title">Detaljan pregled (P+ potrošnja, P- proizvodnja, neto, višak i €)</div>
       <table>
         <thead>
           <tr>
@@ -255,11 +244,18 @@
             <td class="num">—</td>
           </tr>
           <tr>
-            <td><strong>Neto (P+ minus P-)</strong></td>
+            <td><strong>Neto potrošnja (P+ minus P-)</strong></td>
             <td class="num" id="t-net-vt">—</td>
             <td class="num" id="t-net-nt">—</td>
             <td class="num" id="t-net-tot">—</td>
             <td class="num" id="t-net-eur">—</td>
+          </tr>
+          <tr id="row-visak" style="display:none;">
+            <td><strong class="green">Višak predaje (otkup +)</strong></td>
+            <td class="num green" id="t-vis-vt">—</td>
+            <td class="num green" id="t-vis-nt">—</td>
+            <td class="num green" id="t-vis-tot">—</td>
+            <td class="num green" id="t-vis-eur">—</td>
           </tr>
         </tbody>
       </table>
@@ -272,7 +268,6 @@
     const JSON_URL =
       "https://raw.githubusercontent.com/dariomadzar121-coder/mjerni-podaci-sync/main/podaci.json";
 
-    // Parametri s računa (HEPI bijeli / E-K-N-BIJ1, PDV 13%)
     const TARIFE = {
       opskrbaVt: 0.097189,
       opskrbaNt: 0.047688,
@@ -287,6 +282,7 @@
       pdv: 0.13
     };
 
+    const DEFAULT_OTKUP_CIJENA = 0.077751;
     let zadnjiPodaci = null;
 
     function fmtKwh(v) {
@@ -303,15 +299,31 @@
       }) + " €";
     }
 
+    function fmtPredznakEur(v) {
+      const n = Number(v || 0);
+      const znak = n > 0 ? "+" : "";
+      return znak + n.toLocaleString("hr-HR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }) + " €";
+    }
+
     function izracunaj(d, saPopustomSolidarna) {
       const pVt = Number(d.potrosnja_vt_kwh ?? 0);
       const pNt = Number(d.potrosnja_nt_kwh ?? 0);
       const gVt = Number(d.proizvodnja_vt_kwh ?? 0);
       const gNt = Number(d.proizvodnja_nt_kwh ?? 0);
 
-      const netVt = Math.max(0, +(pVt - gVt).toFixed(3));
-      const netNt = Math.max(0, +(pNt - gNt).toFixed(3));
+      const diffVt = pVt - gVt;
+      const diffNt = pNt - gNt;
+
+      const netVt = +Math.max(0, diffVt).toFixed(3);
+      const netNt = +Math.max(0, diffNt).toFixed(3);
       const netTot = +(netVt + netNt).toFixed(3);
+
+      const visVt = +Math.max(0, -diffVt).toFixed(3);
+      const visNt = +Math.max(0, -diffNt).toFixed(3);
+      const visTot = +(visVt + visNt).toFixed(3);
 
       const sol = saPopustomSolidarna ? 0 : TARIFE.solidarna;
       const jedVt = (TARIFE.opskrbaVt + TARIFE.distrVt + TARIFE.prijenosVt + TARIFE.oie + sol) * (1 + TARIFE.pdv);
@@ -322,12 +334,35 @@
       const eurFiks = +((TARIFE.fiksOpskrba + TARIFE.fiksMjerna) * (1 + TARIFE.pdv)).toFixed(2);
       const eurUkupno = +(eurVt + eurNt + eurFiks).toFixed(2);
 
+      const cijenaOtkupa = Number(d.cijena_otkupa_eur_kwh ?? DEFAULT_OTKUP_CIJENA);
+      const otkupVtEur = +(visVt * cijenaOtkupa).toFixed(2);
+      const otkupNtEur = +(visNt * cijenaOtkupa).toFixed(2);
+      const otkupUkupnoEur = +(otkupVtEur + otkupNtEur).toFixed(2);
+
+      const bilancaMjeseca = +(otkupUkupnoEur - eurUkupno).toFixed(2);
+
+      const pocetniSaldo = Number(d.pocetni_saldo_eur ?? 219.48);
+      const povijest = d.povijest_mjeseci && typeof d.povijest_mjeseci === "object" ? d.povijest_mjeseci : {};
+      const m = d.mjesec || "";
+
+      let zbrojOstaliMjeseci = 0;
+      for (const [kljuc, stavka] of Object.entries(povijest)) {
+        if (kljuc !== m) {
+          zbrojOstaliMjeseci += Number(stavka?.bilanca_eur ?? 0);
+        }
+      }
+      const ukupniSaldo = +(pocetniSaldo + zbrojOstaliMjeseci + bilancaMjeseca).toFixed(2);
+
       return {
+        m,
         pVt, pNt, pTot: +(pVt + pNt).toFixed(3),
         gVt, gNt, gTot: +(gVt + gNt).toFixed(3),
         netVt, netNt, netTot,
-        jedVt, jedNt,
-        eurVt, eurNt, eurFiks, eurUkupno
+        visVt, visNt, visTot,
+        jedVt, jedNt, cijenaOtkupa,
+        eurVt, eurNt, eurFiks, eurUkupno,
+        otkupVtEur, otkupNtEur, otkupUkupnoEur,
+        bilancaMjeseca, ukupniSaldo, pocetniSaldo
       };
     }
 
@@ -335,17 +370,56 @@
       const saPopustom = document.getElementById("popust-toggle").checked;
       const r = izracunaj(d, saPopustom);
 
+      if (r.m) {
+        document.getElementById("hero-label").textContent =
+          `Procijenjeni trošak (${r.m}, sa 13% PDV-a + fiksno)`;
+        document.getElementById("saldo-mjesec-label").textContent =
+          `Bilanca mjeseca (${r.m}) · otkup minus trošak`;
+      }
+
       document.getElementById("ukupno-eur").textContent = fmtEur(r.eurUkupno);
       document.getElementById("neto-ukupno-sub").textContent =
         `Neto potrošnja: ${fmtKwh(r.netTot)} kWh · VT ${fmtEur(r.eurVt)} + NT ${fmtEur(r.eurNt)} + Fiksno ${fmtEur(r.eurFiks)}`;
 
-      document.getElementById("neto-vt").textContent = `${fmtKwh(r.netVt)} kWh`;
-      document.getElementById("vt-detalj").textContent =
-        `Preuzeto: ${fmtKwh(r.pVt)} · Predano: ${fmtKwh(r.gVt)} · ${fmtEur(r.eurVt)}`;
+      const bilEl = document.getElementById("bilanca-mjeseca-eur");
+      bilEl.textContent = fmtPredznakEur(r.bilancaMjeseca);
+      bilEl.className = "saldo-val " + (r.bilancaMjeseca >= 0 ? "green" : "amber");
 
-      document.getElementById("neto-nt").textContent = `${fmtKwh(r.netNt)} kWh`;
+      const ukEl = document.getElementById("ukupni-saldo-eur");
+      ukEl.textContent = fmtPredznakEur(r.ukupniSaldo);
+      ukEl.className = "saldo-val " + (r.ukupniSaldo >= 0 ? "green" : "amber");
+
+      document.getElementById("saldo-detalj").textContent =
+        `Početni saldo: ${fmtEur(r.pocetniSaldo)} · Otkup mjeseca: +${fmtEur(r.otkupUkupnoEur)} · Trošak mjeseca: -${fmtEur(r.eurUkupno)}`;
+
+      const otkupBox = document.getElementById("otkup-box");
+      const rowVisak = document.getElementById("row-visak");
+
+      if (r.visTot > 0) {
+        otkupBox.style.display = "block";
+        rowVisak.style.display = "";
+        document.getElementById("otkup-plus-eur").textContent = `+${fmtEur(r.otkupUkupnoEur)}`;
+        document.getElementById("otkup-detalj").textContent =
+          `Višak predaje: ${fmtKwh(r.visTot)} kWh (VT ${fmtKwh(r.visVt)} kWh · NT ${fmtKwh(r.visNt)} kWh) po ${r.cijenaOtkupa.toFixed(6)} €/kWh · Bilanca mjeseca: ${fmtPredznakEur(r.bilancaMjeseca)}`;
+
+        document.getElementById("t-vis-vt").textContent = fmtKwh(r.visVt);
+        document.getElementById("t-vis-nt").textContent = fmtKwh(r.visNt);
+        document.getElementById("t-vis-tot").textContent = fmtKwh(r.visTot);
+        document.getElementById("t-vis-eur").textContent = `+${fmtEur(r.otkupUkupnoEur)}`;
+      } else {
+        otkupBox.style.display = "none";
+        rowVisak.style.display = "none";
+      }
+
+      document.getElementById("neto-vt").textContent =
+        r.netVt > 0 ? `${fmtKwh(r.netVt)} kWh` : `0,000 kWh (višak ${fmtKwh(r.visVt)} kWh)`;
+      document.getElementById("vt-detalj").textContent =
+        `Preuzeto: ${fmtKwh(r.pVt)} · Predano: ${fmtKwh(r.gVt)} · Trošak: ${fmtEur(r.eurVt)}`;
+
+      document.getElementById("neto-nt").textContent =
+        r.netNt > 0 ? `${fmtKwh(r.netNt)} kWh` : `0,000 kWh (višak ${fmtKwh(r.visNt)} kWh)`;
       document.getElementById("nt-detalj").textContent =
-        `Preuzeto: ${fmtKwh(r.pNt)} · Predano: ${fmtKwh(r.gNt)} · ${fmtEur(r.eurNt)}`;
+        `Preuzeto: ${fmtKwh(r.pNt)} · Predano: ${fmtKwh(r.gNt)} · Trošak: ${fmtEur(r.eurNt)}`;
 
       document.getElementById("fiksno-eur").textContent = fmtEur(r.eurFiks);
 
@@ -366,7 +440,7 @@
         ? new Date(d.azurirano_utc).toLocaleString("hr-HR")
         : "nepoznato";
       document.getElementById("status-text").textContent =
-        `Zadnje ažuriranje (UTC → lokalno): ${azurirano} · Cijene s 13% PDV: VT ${r.jedVt.toFixed(6)} €/kWh, NT ${r.jedNt.toFixed(6)} €/kWh`;
+        `Zadnje ažuriranje: ${azurirano} · Otkupna cijena: ${r.cijenaOtkupa.toFixed(6)} €/kWh`;
     }
 
     async function ucitaj() {
