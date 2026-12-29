@@ -271,3 +271,126 @@ def read_xlsx_files(folder: str):
             ):
                 headers = row_str
                 header_row_idx = idx
+                break
+
+        if not headers:
+            continue
+
+        obis_col = next(
+            (i for i, h in enumerate(headers) if "obis" in h.lower() or "registar" in h.lower() or "šifra" in h.lower()),
+            None,
+        )
+        val_col = next((i for i, h in enumerate(headers) if "energija" in h.lower()), None)
+        if val_col is None:
+            val_col = next(
+                (
+                    i
+                    for i, h in enumerate(headers)
+                    if ("vrijednost" in h.lower() and "snaga" not in h.lower())
+                    or "value" in h.lower()
+                    or "količina" in h.lower()
+                ),
+                None,
+            )
+        datum_col = next((i for i, h in enumerate(headers) if "datum" in h.lower()), None)
+        vrijeme_col = next((i for i, h in enumerate(headers) if "vrijeme" in h.lower()), None)
+
+        if val_col is None:
+            continue
+
+        file_sums = {}
+        for row in ws.iter_rows(min_row=header_row_idx + 1, values_only=True):
+            if not row or val_col >= len(row):
+                continue
+            val = parse_number(row[val_col])
+            if val == 0.0:
+                continue
+
+            obis = (
+                str(row[obis_col]).strip()
+                if obis_col is not None and obis_col < len(row) and row[obis_col]
+                else "NEPOZNATO"
+            )
+            raw_datum = row[datum_col] if datum_col is not None and datum_col < len(row) else None
+            raw_vrijeme = row[vrijeme_col] if vrijeme_col is not None and vrijeme_col < len(row) else None
+            dt = _parse_datum_time(raw_datum, raw_vrijeme)
+
+            if dt is None and unrecognized_logged < 3:
+                print("NEPREPOZNAT DATUM:", repr(raw_datum), repr(raw_vrijeme), "datoteka:", os.path.basename(path))
+                unrecognized_logged += 1
+
+            tarifa = _odredi_tarifu(obis, dt)
+
+            key = (obis, tarifa)
+            if key not in file_sums:
+                file_sums[key] = {"kwh": 0.0, "count": 0}
+            file_sums[key]["kwh"] += val
+            file_sums[key]["count"] += 1
+
+            is_minus = (
+                ("A-" in obis.upper())
+                or ("P-" in obis.upper())
+                or ("minus" in os.path.basename(path).lower())
+            )
+            if is_minus:
+                if tarifa == "NT":
+                    proizvodnja_nt += val
+                else:
+                    proizvodnja_vt += val
+            else:
+                if tarifa == "NT":
+                    potrosnja_nt += val
+                else:
+                    potrosnja_vt += val
+
+        for (obis, tarifa), stats in file_sums.items():
+            datoteke_info.append(
+                {
+                    "datoteka": os.path.basename(path),
+                    "obis": obis,
+                    "tarifa": tarifa,
+                    "kwh": round(stats["kwh"], 3),
+                    "zapisa": stats["count"],
+                }
+            )
+
+    potrosnja_kwh = round(potrosnja_vt + potrosnja_nt, 3)
+    proizvodnja_kwh = round(proizvodnja_vt + proizvodnja_nt, 3)
+
+    return {
+        "potrosnja_kwh": potrosnja_kwh,
+        "potrosnja_vt_kwh": round(potrosnja_vt, 3),
+        "potrosnja_nt_kwh": round(potrosnja_nt, 3),
+        "proizvodnja_kwh": proizvodnja_kwh,
+        "proizvodnja_vt_kwh": round(proizvodnja_vt, 3),
+        "proizvodnja_nt_kwh": round(proizvodnja_nt, 3),
+        "razlika_plus_minus_kwh": round(potrosnja_kwh - proizvodnja_kwh, 3),
+        "izvori": datoteke_info,
+    }
+
+
+def main():
+    user = os.environ.get("HEP_USER", "").strip()
+    password = os.environ.get("HEP_PASS", "").strip()
+    omm = os.environ.get("OMM", "900237175").strip()
+
+    if not user or not password:
+        raise RuntimeError("Nedostaju HEP_USER ili HEP_PASS environment varijable.")
+
+    download_hep_files(user, password, omm)
+    summary = read_xlsx_files(DOWNLOAD_DIR)
+
+    payload = {
+        "omm": omm,
+        **summary,
+        "azurirano_utc": datetime.now(timezone.utc).isoformat(),
+    }
+
+    with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+
+    print("Gotovo:", json.dumps(payload, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
