@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 from datetime import datetime
@@ -7,6 +8,7 @@ import requests
 DATA_FILE = Path("data.json")
 HEP_DATA_FILE = Path("podaci.json")
 BASE_URL = "https://home.solarmanpv.com"
+TOKEN_URL = f"{BASE_URL}/mdc-eu/oauth2-s/oauth/token"
 
 
 def load_json(path: Path) -> dict:
@@ -54,18 +56,28 @@ def fetch_solarman_data() -> dict | None:
     session.headers.update({
         "User-Agent": "Mozilla/5.0",
         "Accept": "application/json, text/plain, */*",
-        "Content-Type": "application/json",
     })
 
-    # 1. Prijava na Solarman (provjeri točan endpoint i payload u Network tabu na login-user)
-    login_url = f"{BASE_URL}/oauth-s/oauth/login"
+    # 1. Prijava na Solarman (Form data + SHA-256 lozinka)
+    password_sha256 = hashlib.sha256(password.encode("utf-8")).hexdigest()
+    login_payload = {
+        "grant_type": "mdc_password",
+        "username": email,
+        "clear_text_pwd": password,
+        "password": password_sha256,
+        "identity_type": "2",
+        "client_id": "test",
+        "system": "SOLARMAN",
+        "area": "HR",
+    }
+
     login_resp = session.post(
-        login_url,
-        json={"username": email, "password": password},
+        TOKEN_URL,
+        data=login_payload,
         timeout=20,
     )
     login_resp.raise_for_status()
-    login_json = login_json_data = login_resp.json()
+    login_json_data = login_resp.json()
 
     token = (
         login_json_data.get("access_token")
