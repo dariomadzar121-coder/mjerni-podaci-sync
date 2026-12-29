@@ -39,21 +39,18 @@ def download_hep_files(user: str, password: str, omm: str):
             except Exception:
                 pass
 
-        # Pronađi gumb za preuzimanje iznad tablice (blizu 'P+' / 'P-')
-        p_toggle = page.locator("button, [role='button'], div").filter(has_text=re.compile(r"\bP\+\b|P\+")).first
-        row_buttons = p_toggle.locator("xpath=ancestor::*[2]//button").all()
-        download_btn = (
-            row_buttons[0]
-            if len(row_buttons) >= 2
-            else page.locator("button")
-            .filter(has_not_text="KRIVULJE")
-            .filter(has_not_text="REGISTRI")
-            .filter(has_not_text="OBRAČUN")
-            .nth(1)
-        )
+       # Pronađi gumb za preuzimanje iznad tablice (pored P+ izbornika)
+        p_select = page.locator("ng-select").filter(has_text="P+").last
+        if p_select.count() > 0:
+            # Gumb za preuzimanje nalazi se neposredno lijevo/ispred ng-select komponente u istom kontejneru
+            download_btn = p_select.locator("xpath=preceding::button[1] | xpath=preceding::*[self::a or self::div or self::span][@role='button' or contains(@class,'btn') or contains(@class,'download')][1]").first
+        else:
+            download_btn = page.locator("button").filter(has_not_text="KRIVULJE").filter(has_not_text="REGISTRI").filter(has_not_text="OBRAČUN").first
+
+        download_btn.wait_for(state="visible", timeout=10000)
 
         # Preuzmi datoteku za P+ (potrošnja)
-        with page.expect_download(timeout=20000) as dl1_info:
+        with page.expect_download(timeout=25000) as dl1_info:
             download_btn.click()
         dl1 = dl1_info.value
         dl1.save_as(os.path.join(DOWNLOAD_DIR, "potrosnja_P_plus.xlsx"))
