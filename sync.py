@@ -69,32 +69,29 @@ def download_hep_files(user: str, password: str, omm: str):
         dl1.save_as(os.path.join(DOWNLOAD_DIR, "potrosnja_P_plus.xlsx"))
         print("Skinuto P+:", dl1.suggested_filename)
 
-        # 2. Pokušaj prebaciti na P- (proizvodnja) i preuzeti drugu datoteku
-    try:
-        toggle_btn = page.get_by_role("button", name=re.compile(r"P\+", re.I)).first
-        if toggle_btn.count() == 0:
-            toggle_btn = page.locator("button, [role='button']").filter(has_text="P+").first
-        toggle_btn.click(timeout=5000)
-        page.wait_for_timeout(500)
+      # 2. Prebaci na P- (proizvodnja) i preuzmi drugu datoteku
+        try:
+            toggle_btn = page.get_by_text("P+", exact=True).last
+            toggle_btn.click(timeout=5000)
+            page.wait_for_timeout(600)
 
-        minus_opt = page.get_by_role("option", name=re.compile(r"P-", re.I)).first
-        if minus_opt.count() == 0:
-            minus_opt = page.locator("li, [role='option'], button, div, span").filter(has_text=re.compile(r"^P-$")).last
-        minus_opt.click(timeout=5000)
-        page.wait_for_timeout(2000)
+            minus_opt = page.get_by_text("P-", exact=True).last
+            minus_opt.click(timeout=5000)
+            page.wait_for_timeout(2500)
 
-        with page.expect_download(timeout=15000) as dl2_info:
-            download_btn.click()
-        dl2 = dl2_info.value
-        dl2.save_as(os.path.join(DOWNLOAD_DIR, "proizvodnja_P_minus.xlsx"))
-        print("Skinuto P-:", dl2.suggested_filename)
-    except Exception as e:
-        print("Napomena kod P-:", e)
+            with page.expect_download(timeout=15000) as dl2_info:
+                download_btn.click()
+            dl2 = dl2_info.value
+            dl2.save_as(os.path.join(DOWNLOAD_DIR, "proizvodnja_P_minus.xlsx"))
+            print("Skinuto P-:", dl2.suggested_filename)
+        except Exception as e:
+            print("Napomena kod P-:", e)
 
-    try:
-        browser.close()
-    except Exception:
-        pass
+        try:
+            context.close()
+            browser.close()
+        except Exception:
+            pass
 
 def read_xlsx_files(folder: str):
     files = glob.glob(os.path.join(folder, "*.xlsx"))
