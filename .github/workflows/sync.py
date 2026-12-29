@@ -1,129 +1,185 @@
-import glob
 import json
 import os
-from datetime import datetime, timezone
-import pandas as pd
-from playwright.sync_api import sync_playwright
+from datetime import datetime
+from pathlib import Path
+import requests
 
-LOGIN_URL = "https://mjerenje.hep.hr/mjerenja/login"
-DOWNLOAD_DIR = "downloads"
-
-
-def parse_datum(val):
-    s = str(val).strip().zfill(8)
-    return pd.to_datetime(s, format="%d%m%Y", errors="coerce")
+DATA_FILE = Path("data.json")
+HEP_DATA_FILE = Path("podaci.json")
+BASE_URL = "https://home.solarmanpv.com"
 
 
-def classify_tariff_winter(t_str):
-    # 15-minutni interval završava u vremenu t_str; početak je 15 min ranije
-    t = pd.to_datetime(str(t_str).strip(), format="%H:%M:%S", errors="coerce")
-    if pd.isna(t):
-        return "VT"
-    start = t - pd.Timedelta(minutes=15)
-    minutes_from_midnight = start.hour * 60 + start.minute
-    # Zimski režim: VT 07:00 (420 min) do 21:00 (1260 min), ostalo NT
-    if 420 <= minutes_from_midnight < 1260:
-        return "VT"
-    return "NT"
+def load_json(path: Path) -> dict:
+    if path.exists():
+        try:
+            with path.open("r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict):
+                    return data
+        except Exception as e:
+            print(f"Upozorenje pri čitanju {path}: {e}")
+    return {}
 
 
-def download_hep_files(user: str, password: str, omm: str):
-    os.makedirs(DOWNLOAD_DIR, exist_ok=True)
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        context = browser.new_context(accept_downloads=True)
-        page = context.new_page()
-
-        page.goto(LOGIN_URL, wait_until="networkidle")
-
-        page.locator('input[type="text"], input[name*="user"], input[id*="user"]').first.fill(user)
-        page.locator('input[type="password"]').first.fill(password)
-        page.locator('button[type="submit"], input[type="submit"]').first.click()
-        page.wait_for_load_state("networkidle")
-
-        # Ovdje ide točan klik na izvoz / krivulju za odabrani OMM nakon prijave
-        browser.close()
+def _extract_generation_value(payload: dict) -> float | None:
+    if not isinstance(payload, dict):
+        return None
+    stats = payload.get("statistics")
+    if isinstance(stats, list) and stats and isinstance(stats[0], dict):
+        val = stats[0].get("generationValue")
+        if val is not None:
+            return float(val)
+    if isinstance(stats, dict):
+        val = stats.get("generationValue")
+        if val is not None:
+            return float(val)
+    return None
 
 
-def read_xlsx_files(folder: str):
-    files = glob.glob(os.path.join(folder, "*.xlsx"))
-    potrosnja_vt = 0.0
-    potrosnja_nt = 0.0
-    proizvodnja_vt = 0.0
-    proizvodnja_nt = 0.0
-    datoteke_info = []
+def fetch_solarman_data() -> dict | None:
+    email = os.getenv("SOLARMAN_EMAIL")
+    password = os.getenv("SOLARMAN_PASSWORD")
+    plant_id = os.getenv("SOLARMAN_PLANT_ID")
 
-    for f in files:
-        xls = pd.ExcelFile(f)
-        if "Data" not in xls.sheet_names:
-            continue
-        df = pd.read_excel(f, sheet_name="Data")
-        if df.empty or "OBIS" not in df.columns or "Vrijednost energija" not in df.columns:
-            continue
+    if not email or not password or not plant_id:
+        print("Nedostaju SOLARMAN_EMAIL, SOLARMAN_PASSWORD ili SOLARMAN_PLANT_ID.")
+        return None
 
-        konst = df["Konstanta"] if "Konstanta" in df.columns else 1
-        df["kwh"] = pd.to_numeric(df["Vrijednost energija"], errors="coerce").fillna(0) * pd.to_numeric(
-            konst, errors="coerce"
-        ).fillna(1)
-        df["tarifa"] = df["Vrijeme"].apply(classify_tariff_winter) if "Vrijeme" in df.columns else "VT"
+    now = datetime.now()
+    year = now.year
+    month = now.month
+    day = now.day
 
-        basename = os.path.basename(f).lower()
-        is_all_places = basename.startswith("sva mjerna mjesta")
+    session = requests.Session()
+    session.headers.update({
+        "User-Agent": "Mozilla/5.0",
+        "Accept": "application/json, text/plain, */*",
+        "Content-Type": "application/json",
+    })
 
-        for (obis, tarifa), grp in df.groupby(["OBIS", "tarifa"]):
-            obis_clean = str(obis).strip()
-            tarifa_clean = str(tarifa).strip()
-            suma = float(grp["kwh"].sum())
+    # 1. Prijava na Solarman (provjeri točan endpoint i payload u Network tabu na login-user)
+    login_url = f"{BASE_URL}/oauth-s/oauth/login"
+    login_resp = session.post(
+        login_url,
+        json={"username": email, "password": password},
+        timeout=20,
+    )
+    login_resp.raise_for_status()
+    login_json = login_json_data = login_resp.json()
 
-            if not is_all_places:
-                if obis_clean == "LP: A+_T0":
-                    if tarifa_clean == "NT":
-                        potrosnja_nt += suma
-                    else:
-                        potrosnja_vt += suma
-                elif obis_clean == "LP: A-_T0":
-                    if tarifa_clean == "NT":
-                        proizvodnja_nt += suma
-                    else:
-                        proizvodnja_vt += suma
+    token = (
+        login_json_data.get("access_token")
+        or (login_json_data.get("data") or {}).get("access_token")
+        or (login_json_data.get("data") or {}).get("token")
+    )
+    if token:
+        session.headers["Authorization"] = f"Bearer {token}"
 
-            datoteke_info.append({
-                "datoteka": os.path.basename(f),
-                "obis": obis_clean,
-                "tarifa": tarifa_clean,
-                "kwh": round(suma, 3),
-                "zapisa": int(len(grp)),
-            })
+    # 2. Dnevna proizvodnja (record -> statistics[0].generationValue)
+    record_url = f"{BASE_URL}/maintain-s/history/power/{plant_id}/record"
+    record_resp = session.get(
+        record_url,
+        params={"year": year, "month": month, "day": day},
+        timeout=20,
+    )
+    record_resp.raise_for_status()
+    today_kwh = _extract_generation_value(record_resp.json())
 
-    potrosnja_ukupno = round(potrosnja_vt + potrosnja_nt, 3)
-    proizvodnja_ukupno = round(proizvodnja_vt + proizvodnja_nt, 3)
+    # 3. Mjesečna proizvodnja + dnevni niz za graf (stats/month)
+    month_url = f"{BASE_URL}/maintain-s/history/power/{plant_id}/stats/month"
+    month_resp = session.get(
+        month_url,
+        params={"year": year, "month": month},
+        timeout=20,
+    )
+    month_resp.raise_for_status()
+    month_json = month_resp.json()
+
+    month_kwh = _extract_generation_value(month_json)
+
+    raw_records = month_json.get("records") if isinstance(month_json, dict) else []
+    daily_points = []
+    if isinstance(raw_records, list):
+        for item in raw_records:
+            if not isinstance(item, dict):
+                continue
+            d = item.get("day")
+            gv = item.get("generationValue")
+            if d is not None and gv is not None:
+                daily_points.append({"day": int(d), "kwh": float(gv)})
+    daily_kwh = sorted(daily_points, key=lambda x: x["day"])
+
+    # 4. Ukupna proizvodnja (total_mwh) i mjesečni niz (monthly_kwh)
+    # Dopunjujemo čim potvrdiš polje za ukupnu proizvodnju i godišnji endpoint
+    total_mwh = None
+    monthly_kwh = []
 
     return {
-        "omm": os.environ.get("OMM", "900237175"),
-        "potrosnja_kwh": potrosnja_ukupno,
-        "potrosnja_vt_kwh": round(potrosnja_vt, 3),
-        "potrosnja_nt_kwh": round(potrosnja_nt, 3),
-        "proizvodnja_kwh": proizvodnja_ukupno,
-        "proizvodnja_vt_kwh": round(proizvodnja_vt, 3),
-        "proizvodnja_nt_kwh": round(proizvodnja_nt, 3),
-        "razlika_plus_minus_kwh": round(potrosnja_ukupno - proizvodnja_ukupno, 3),
-        "azurirano_utc": datetime.now(timezone.utc).isoformat(),
-        "izvori": datoteke_info,
+        "plant_name": "Madžar Dario",
+        "plant_id": str(plant_id),
+        "capacity_kwp": 7.2,
+        "today_kwh": today_kwh,
+        "month_kwh": month_kwh,
+        "total_mwh": total_mwh,
+        "daily_kwh": daily_kwh,
+        "monthly_kwh": monthly_kwh,
     }
 
 
-def main():
-    user = os.environ.get("HEP_USER", "")
-    password = os.environ.get("HEP_PASS", "")
+def build_hep_summary(hep_raw: dict) -> dict | None:
+    if not hep_raw:
+        return None
+    return {
+        "omm": hep_raw.get("omm"),
+        "mjesec": hep_raw.get("mjesec"),
+        "zadnji_datum": hep_raw.get("zadnji_datum"),
+        "preuzeto_kwh": hep_raw.get("potrosnja_kwh"),
+        "predano_kwh": hep_raw.get("proizvodnja_kwh"),
+        "visak_kwh": hep_raw.get("visak_kwh"),
+        "bilanca_eur": hep_raw.get("bilanca_eur"),
+        "ukupni_saldo_eur": hep_raw.get("ukupni_saldo_eur"),
+    }
 
-    if user and password:
-        download_hep_files(user, password, os.environ.get("OMM", "900237175"))
 
-    result = read_xlsx_files(DOWNLOAD_DIR)
-    with open("podaci.json", "w", encoding="utf-8") as out:
-        json.dump(result, out, ensure_ascii=False, indent=2)
-    print("Gotovo:", json.dumps(result, ensure_ascii=False))
+def update_dashboard_data(path: Path = DATA_FILE) -> None:
+    data = load_json(path)
+    previous_solarman = data.get("solarman") if isinstance(data.get("solarman"), dict) else {}
+
+    try:
+        fresh_solarman = fetch_solarman_data()
+    except Exception as e:
+        print(f"Greška pri dohvaćanju Solarman podataka: {e}")
+        fresh_solarman = None
+
+    if fresh_solarman:
+        fresh_solarman["updated_at"] = datetime.now().isoformat(timespec="minutes")
+        if fresh_solarman.get("total_mwh") is None and previous_solarman.get("total_mwh") is not None:
+            fresh_solarman["total_mwh"] = previous_solarman["total_mwh"]
+        if not fresh_solarman.get("monthly_kwh") and previous_solarman.get("monthly_kwh"):
+            fresh_solarman["monthly_kwh"] = previous_solarman["monthly_kwh"]
+        data["solarman"] = fresh_solarman
+    elif previous_solarman:
+        data["solarman"] = previous_solarman
+    else:
+        data["solarman"] = {
+            "plant_name": "Madžar Dario",
+            "plant_id": os.getenv("SOLARMAN_PLANT_ID"),
+            "capacity_kwp": 7.2,
+            "today_kwh": None,
+            "month_kwh": None,
+            "total_mwh": None,
+            "daily_kwh": [],
+            "monthly_kwh": [],
+            "updated_at": None,
+        }
+
+    hep_summary = build_hep_summary(load_json(HEP_DATA_FILE))
+    if hep_summary is not None:
+        data["hep"] = hep_summary
+
+    with path.open("w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
 
 
 if __name__ == "__main__":
-    main()
+    update_dashboard_data()
