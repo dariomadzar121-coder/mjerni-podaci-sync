@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HEP Mjerni Podaci — OMM 0900237175</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #0b1220;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --border: rgba(148, 163, 184, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      line-height: 1.45;
+    }
+
+    .app {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.3rem;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-top: 2px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    button, .toggle-pill {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+
+    button:hover {
+      border-color: var(--accent);
+    }
+
+    .toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      user-select: none;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #1d4ed8 0%, #0f172a 100%);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+
+    .hero-label {
+      color: #bae6fd;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .hero-price {
+      font-size: 2.2rem;
+      font-weight: 700;
+      margin: 4px 0;
+    }
+
+    .hero-sub {
+      color: #e2e8f0;
+      font-size: 0.92rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .card-title {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .card-value {
+      font-size: 1.4rem;
+      font-weight: 700;
+    }
+
+    .card-sub {
+      font-size: 0.86rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .green { color: var(--green); }
+    .amber { color: var(--amber); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    td.num, th.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .status {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 12px;
+    }
+
+    .error {
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fecaca;
+      padding: 12px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div>
+        <h1>Mjerni podaci i obračun</h1>
+        <div class="subtitle" id="meta-info">OMM: 0900237175 · HEPI bijeli (E-K-N-BIJ1)</div>
+      </div>
+      <div class="controls">
+        <label class="toggle-pill">
+          <input type="checkbox" id="popust-toggle" checked />
+          Popust na solidarnu
+        </label>
+        <button id="refresh-btn" type="button">Osvježi</button>
+      </div>
+    </div>
+
+    <div class="error" id="error-box"></div>
+
+    <div class="hero">
+      <div class="hero-label">Procijenjeni trošak (sa 13% PDV-a + fiksno)</div>
+      <div class="hero-price" id="ukupno-eur">— €</div>
+      <div class="hero-sub" id="neto-ukupno-sub">Neto potrošnja: — kWh</div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="card-title">Neto viša tarifa (VT)</div>
+        <div class="card-value" id="neto-vt">— kWh</div>
+        <div class="card-sub" id="vt-detalj">Preuzeto: — · Predano: — · Trošak: — €</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Neto niža tarifa (NT)</div>
+        <div class="card-value" id="neto-nt">— kWh</div>
+        <div class="card-sub" id="nt-detalj">Preuzeto: — · Predano: — · Trošak: — €</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Fiksne naknade (13% PDV)</div>
+        <div class="card-value" id="fiksno-eur">3,35 €</div>
+        <div class="card-sub">Opskrba + mjerna usluga (mjesečno)</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Detaljan pregled (P+ potrošnja, P- proizvodnja, neto i €)</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Stavka</th>
+            <th class="num">VT (kWh)</th>
+            <th class="num">NT (kWh)</th>
+            <th class="num">Ukupno (kWh)</th>
+            <th class="num">Iznos (€)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Potrošnja (P+)</td>
+            <td class="num" id="t-pplus-vt">—</td>
+            <td class="num" id="t-pplus-nt">—</td>
+            <td class="num" id="t-pplus-tot">—</td>
+            <td class="num">—</td>
+          </tr>
+          <tr>
+            <td>Proizvodnja (P-)</td>
+            <td class="num green" id="t-pminus-vt">—</td>
+            <td class="num amber" id="t-pminus-nt">—</td>
+            <td class="num green" id="t-pminus-tot">—</td>
+            <td class="num">—</td>
+          </tr>
+          <tr>
+            <td><strong>Neto (P+ minus P-)</strong></td>
+            <td class="num" id="t-net-vt">—</td>
+            <td class="num" id="t-net-nt">—</td>
+            <td class="num" id="t-net-tot">—</td>
+            <td class="num" id="t-net-eur">—</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="status" id="status-text">Učitavanje podataka s GitHuba...</div>
+  </div>
+
+  <script>
+    const JSON_URL =
+      "https://raw.githubusercontent.com/dariomadzar121-coder/mjerni-podaci-sync/main/podaci.json";
+
+    // Parametri s računa (HEPI bijeli / E-K-N-BIJ1, PDV 13%)
+    const TARIFE = {
+      opskrbaVt: 0.097189,
+      opskrbaNt: 0.047688,
+      distrVt: 0.044446,
+      distrNt: 0.020514,
+      prijenosVt: 0.021256,
+      prijenosNt: 0.008175,
+      oie: 0.013239,
+      solidarna: 0.003982,
+      fiksOpskrba: 0.982,
+      fiksMjerna: 1.983,
+      pdv: 0.13
+    };
+
+    let zadnjiPodaci = null;
+
+    function fmtKwh(v) {
+      return Number(v || 0).toLocaleString("hr-HR", {
+        minimumFractionDigits: 3,
+        maximumFractionDigits: 3
+      });
+    }
+
+    function fmtEur(v) {
+      return Number(v || 0).toLocaleString("hr-HR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }) + " €";
+    }
+
+    function izracunaj(d, saPopustomSolidarna) {
+      const pVt = Number(d.potrosnja_vt_kwh ?? 0);
+      const pNt = Number(d.potrosnja_nt_kwh ?? 0);
+      const gVt = Number(d.proizvodnja_vt_kwh ?? 0);
+      const gNt = Number(d.proizvodnja_nt_kwh ?? 0);
+
+      const netVt = Math.max(0, +(pVt - gVt).toFixed(3));
+      const netNt = Math.max(0, +(pNt - gNt).toFixed(3));
+      const netTot = +(netVt + netNt).toFixed(3);
+
+      const sol = saPopustomSolidarna ? 0 : TARIFE.solidarna;
+      const jedVt = (TARIFE.opskrbaVt + TARIFE.distrVt + TARIFE.prijenosVt + TARIFE.oie + sol) * (1 + TARIFE.pdv);
+      const jedNt = (TARIFE.opskrbaNt + TARIFE.distrNt + TARIFE.prijenosNt + TARIFE.oie + sol) * (1 + TARIFE.pdv);
+
+      const eurVt = +(netVt * jedVt).toFixed(2);
+      const eurNt = +(netNt * jedNt).toFixed(2);
+      const eurFiks = +((TARIFE.fiksOpskrba + TARIFE.fiksMjerna) * (1 + TARIFE.pdv)).toFixed(2);
+      const eurUkupno = +(eurVt + eurNt + eurFiks).toFixed(2);
+
+      return {
+        pVt, pNt, pTot: +(pVt + pNt).toFixed(3),
+        gVt, gNt, gTot: +(gVt + gNt).toFixed(3),
+        netVt, netNt, netTot,
+        jedVt, jedNt,
+        eurVt, eurNt, eurFiks, eurUkupno
+      };
+    }
+
+    function prikaziPodatke(d) {
+      const saPopustom = document.getElementById("popust-toggle").checked;
+      const r = izracunaj(d, saPopustom);
+
+      document.getElementById("ukupno-eur").textContent = fmtEur(r.eurUkupno);
+      document.getElementById("neto-ukupno-sub").textContent =
+        `Neto potrošnja: ${fmtKwh(r.netTot)} kWh · VT ${fmtEur(r.eurVt)} + NT ${fmtEur(r.eurNt)} + Fiksno ${fmtEur(r.eurFiks)}`;
+
+      document.getElementById("neto-vt").textContent = `${fmtKwh(r.netVt)} kWh`;
+      document.getElementById("vt-detalj").textContent =
+        `Preuzeto: ${fmtKwh(r.pVt)} · Predano: ${fmtKwh(r.gVt)} · ${fmtEur(r.eurVt)}`;
+
+      document.getElementById("neto-nt").textContent = `${fmtKwh(r.netNt)} kWh`;
+      document.getElementById("nt-detalj").textContent =
+        `Preuzeto: ${fmtKwh(r.pNt)} · Predano: ${fmtKwh(r.gNt)} · ${fmtEur(r.eurNt)}`;
+
+      document.getElementById("fiksno-eur").textContent = fmtEur(r.eurFiks);
+
+      document.getElementById("t-pplus-vt").textContent = fmtKwh(r.pVt);
+      document.getElementById("t-pplus-nt").textContent = fmtKwh(r.pNt);
+      document.getElementById("t-pplus-tot").textContent = fmtKwh(r.pTot);
+
+      document.getElementById("t-pminus-vt").textContent = fmtKwh(r.gVt);
+      document.getElementById("t-pminus-nt").textContent = r.gNt === 0 ? "0,000 (nema)" : fmtKwh(r.gNt);
+      document.getElementById("t-pminus-tot").textContent = fmtKwh(r.gTot);
+
+      document.getElementById("t-net-vt").textContent = fmtKwh(r.netVt);
+      document.getElementById("t-net-nt").textContent = fmtKwh(r.netNt);
+      document.getElementById("t-net-tot").textContent = fmtKwh(r.netTot);
+      document.getElementById("t-net-eur").textContent = fmtEur(r.eurVt + r.eurNt);
+
+      const azurirano = d.azurirano_utc
+        ? new Date(d.azurirano_utc).toLocaleString("hr-HR")
+        : "nepoznato";
+      document.getElementById("status-text").textContent =
+        `Zadnje ažuriranje (UTC → lokalno): ${azurirano} · Cijene s 13% PDV: VT ${r.jedVt.toFixed(6)} €/kWh, NT ${r.jedNt.toFixed(6)} €/kWh`;
+    }
+
+    async function ucitaj() {
+      const errBox = document.getElementById("error-box");
+      errBox.style.display = "none";
+      try {
+        const res = await fetch(`${JSON_URL}?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        zadnjiPodaci = data;
+        prikaziPodatke(data);
+      } catch (err) {
+        errBox.style.display = "block";
+        errBox.textContent = "Greška pri učitavanju podaci.json: " + err.message;
+        document.getElementById("status-text").textContent = "Nije uspjelo dohvaćanje podataka.";
+      }
+    }
+
+    document.getElementById("refresh-btn").addEventListener("click", ucitaj);
+    document.getElementById("popust-toggle").addEventListener("change", () => {
+      if (zadnjiPodaci) prikaziPodatke(zadnjiPodaci);
+    });
+
+    ucitaj();
+  </script>
+</body>
+</html>
