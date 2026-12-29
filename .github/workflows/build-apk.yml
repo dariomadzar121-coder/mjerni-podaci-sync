@@ -1,0 +1,34 @@
+name
+:
+Build Android APK
+
+Copy path
+
+on
+:
+
+Copy path
+workflow_dispatch
+:
+null
+
+Copy path
+
+jobs
+:
+
+Copy path
+
+build
+:
+
+Copy path
+runs-on
+:
+ubuntu-latest
+
+Copy path
+
+steps
+:
+6 stavki
