@@ -7,6 +7,15 @@
   "proizvodnja_vt_kwh": 110.198,
   "proizvodnja_nt_kwh": 0.0,
   "razlika_plus_minus_kwh": 630.66,
+  "neto_kwh": 630.66,
+  "neto_vt_kwh": 411.762,
+  "neto_nt_kwh": 218.898,
+  "cijena_vt_eur_kwh": 0.199027,
+  "cijena_nt_eur_kwh": 0.101266,
+  "trosak_vt_eur": 81.95,
+  "trosak_nt_eur": 22.17,
+  "fiksni_trosak_eur": 3.35,
+  "ukupni_trosak_sa_pdv_eur": 107.47,
   "izvori": [
     {
       "datoteka": "potrosnja_P_plus.xlsx",
@@ -30,5 +39,5 @@
       "zapisa": 790
     }
   ],
-  "azurirano_utc": "2026-12-29T14:41:52.461224+00:00"
+  "azurirano_utc": "2026-12-29T14:48:10.759075+00:00"
 }
