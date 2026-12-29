@@ -22,7 +22,8 @@ jobs:
 
       - name: Instaliraj biblioteke
         run: |
-          pip install pandas openpyxl requests
+          pip install pandas openpyxl requests playwright
+          python -m playwright install chromium
 
       - name: Pokreni skriptu za HEP
         env:
@@ -31,6 +32,7 @@ jobs:
           OMM: "900237175"
         run: |
           python hep_sync.py
+          python .github/workflows/sync.py
 
       - name: Spremi osvježene podatke
         run: |
