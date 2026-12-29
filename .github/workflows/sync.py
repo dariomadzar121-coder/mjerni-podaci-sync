@@ -64,25 +64,33 @@ def _get_solarman_token_via_browser(email: str, password: str) -> str:
     captured_token: dict[str, str] = {}
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
+        browser = p.chromium.launch(
+            headless=True,
+            args=["--disable-blink-features=AutomationControlled"],
+        )
         context = browser.new_context(
-            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            viewport={"width": 1366, "height": 768},
         )
         page = context.new_page()
 
         def handle_response(response):
-            if "/oauth/token" in response.url and response.status == 200:
-                try:
-                    body = response.json()
-                    tok = (
-                        body.get("access_token")
-                        or (body.get("data") or {}).get("access_token")
-                        or (body.get("data") or {}).get("token")
-                    )
-                    if tok:
-                        captured_token["access_token"] = tok
-                except Exception:
-                    pass
+            if "/oauth/token" in response.url:
+                print(f"[Solarman debug] /oauth/token status: {response.status}")
+                if response.status == 200:
+                    try:
+                        body = response.json()
+                        tok = (
+                            body.get("access_token")
+                            or (body.get("data") or {}).get("access_token")
+                            or (body.get("data") or {}).get("token")
+                        )
+                        if tok:
+                            captured_token["access_token"] = tok
+                        else:
+                            print(f"[Solarman debug] Ključevi u odgovoru: {list(body.keys())}")
+                    except Exception as e:
+                        print(f"[Solarman debug] Greška pri parsiranju /oauth/token: {e}")
 
         page.on("response", handle_response)
         page.goto(f"{BASE_URL}/", wait_until="domcontentloaded", timeout=45000)
@@ -104,7 +112,6 @@ def _get_solarman_token_via_browser(email: str, password: str) -> str:
         submit_btn = page.locator('#xmzd\\ login\\ btn, button[type="submit"], button:has-text("Log"), button:has-text("Sign")').first
         submit_btn.wait_for(state="visible", timeout=15000)
 
-        # Čekaj kratko da gumb postane aktivan (ako Cloudflare / validacija to odradi)
         for _ in range(15):
             cls = submit_btn.get_attribute("class") or ""
             disabled_attr = submit_btn.get_attribute("disabled")
@@ -112,25 +119,37 @@ def _get_solarman_token_via_browser(email: str, password: str) -> str:
                 break
             page.wait_for_timeout(1000)
 
+        print(f"[Solarman debug] Klasa gumba prije klika: {submit_btn.get_attribute('class')}")
         submit_btn.click(force=True, timeout=15000)
 
-        page.wait_for_timeout(10000)
+        page.wait_for_timeout(12000)
+        print(f"[Solarman debug] URL nakon prijave: {page.url}")
 
         if not captured_token.get("access_token"):
-            storage_token = page.evaluate("""() => {
+            storage_info = page.evaluate("""() => {
+                const found = [];
                 for (const store of [window.localStorage, window.sessionStorage]) {
                     for (let i = 0; i < store.length; i++) {
                         const k = store.key(i);
                         const v = store.getItem(k) || '';
-                        if (k && k.toLowerCase().includes('token') && v.length > 20) {
-                            return v.replace(/^"|"$/g, '');
+                        if (k && (k.toLowerCase().includes('token') || k.toLowerCase().includes('auth') || k.toLowerCase().includes('user'))) {
+                            found.push({key: k, len: v.length, sample: v.slice(0, 30)});
                         }
                     }
                 }
-                return null;
+                return found;
             }""")
-            if storage_token:
-                captured_token["access_token"] = storage_token
+            print(f"[Solarman debug] Storage stavke: {storage_info}")
+
+            for item in storage_info:
+                if "token" in item["key"].lower() and item["len"] > 20:
+                    val = page.evaluate(
+                        """(k) => (window.localStorage.getItem(k) || window.sessionStorage.getItem(k) || '').replace(/^"|"$/g, '')""",
+                        item["key"],
+                    )
+                    if val:
+                        captured_token["access_token"] = val
+                        break
 
         browser.close()
 
