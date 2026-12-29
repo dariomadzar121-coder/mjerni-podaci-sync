@@ -101,48 +101,106 @@ def _is_dst_hr(dt: datetime) -> bool:
     return dst_start <= d < dst_end
 
 
-def _parse_datum_time(raw_val) -> datetime | None:
-    if raw_val is None:
+def _parse_hep_date(raw_date) -> date | None:
+    if raw_date is None:
         return None
-    if isinstance(raw_val, datetime):
-        return raw_val
-    if isinstance(raw_val, date):
-        return datetime.combine(raw_val, time(0, 0))
+    if isinstance(raw_date, datetime):
+        return raw_date.date()
+    if isinstance(raw_date, date):
+        return raw_date
+    if isinstance(raw_date, float) and raw_date.is_integer():
+        s = str(int(raw_date))
+    elif isinstance(raw_date, int):
+        s = str(raw_date)
+    else:
+        s = str(raw_date).strip()
 
-    s = str(raw_val).strip()
     if not s:
         return None
 
-    formats = [
-        "%d.%m.%Y %H:%M:%S",
-        "%d.%m.%Y %H:%M",
-        "%d.%m.%y %H:%M:%S",
-        "%d.%m.%y %H:%M",
-        "%Y-%m-%d %H:%M:%S",
-        "%Y-%m-%d %H:%M",
-        "%Y-%m-%dT%H:%M:%S",
-        "%Y-%m-%dT%H:%M",
-    ]
-    for fmt in formats:
+    # HEP zapis bez vodeće nule na danu: 1122026 -> 1.12.2026, 31122026 -> 31.12.2026
+    if s.isdigit():
+        if len(s) == 7:
+            day, month, year = int(s[0]), int(s[1:3]), int(s[3:7])
+            try:
+                return date(year, month, day)
+            except ValueError:
+                return None
+        if len(s) == 8:
+            day, month, year = int(s[0:2]), int(s[2:4]), int(s[4:8])
+            try:
+                return date(year, month, day)
+            except ValueError:
+                return None
+
+    for fmt in ("%d.%m.%Y", "%d.%m.%y", "%Y-%m-%d"):
         try:
-            return datetime.strptime(s, fmt)
+            return datetime.strptime(s, fmt).date()
         except ValueError:
             continue
 
-    m = re.search(r"(\d{1,2})\.(\d{1,2})\.(\d{2,4})\s+(\d{1,2}):(\d{2})", s)
+    m = re.search(r"(\d{1,2})\.(\d{1,2})\.(\d{2,4})", s)
     if m:
         day = int(m.group(1))
         month = int(m.group(2))
         year_raw = int(m.group(3))
         year = 2000 + year_raw if year_raw < 100 else year_raw
-        hour = int(m.group(4))
-        minute = int(m.group(5))
         try:
-            return datetime(year, month, day, hour, minute)
+            return date(year, month, day)
         except ValueError:
             return None
 
     return None
+
+
+def _parse_datum_time(raw_datum, raw_vrijeme=None) -> datetime | None:
+    if isinstance(raw_datum, datetime):
+        return raw_datum
+
+    d = _parse_hep_date(raw_datum)
+    if d is None and raw_datum is not None:
+        s = str(raw_datum).strip()
+        for fmt in (
+            "%d.%m.%Y %H:%M:%S",
+            "%d.%m.%Y %H:%M",
+            "%d.%m.%y %H:%M:%S",
+            "%d.%m.%y %H:%M",
+            "%Y-%m-%d %H:%M:%S",
+            "%Y-%m-%d %H:%M",
+            "%Y-%m-%dT%H:%M:%S",
+            "%Y-%m-%dT%H:%M",
+        ):
+            try:
+                return datetime.strptime(s, fmt)
+            except ValueError:
+                continue
+
+    if d is None:
+        return None
+
+    if isinstance(raw_vrijeme, datetime):
+        return datetime.combine(d, raw_vrijeme.time())
+    if isinstance(raw_vrijeme, time):
+        return datetime.combine(d, raw_vrijeme)
+
+    if raw_vrijeme is not None:
+        t_str = str(raw_vrijeme).strip()
+        for fmt in ("%H:%M:%S", "%H:%M"):
+            try:
+                return datetime.combine(d, datetime.strptime(t_str, fmt).time())
+            except ValueError:
+                continue
+        m = re.search(r"(\d{1,2}):(\d{2})(?::(\d{2}))?", t_str)
+        if m:
+            h = int(m.group(1))
+            mi = int(m.group(2))
+            sec = int(m.group(3)) if m.group(3) else 0
+            try:
+                return datetime.combine(d, time(h, mi, sec))
+            except ValueError:
+                pass
+
+    return datetime.combine(d, time(0, 0))
 
 
 def _odredi_tarifu(obis: str, dt: datetime | None) -> str:
@@ -178,14 +236,17 @@ def read_xlsx_files(folder: str):
 
     for path in sorted(files):
         wb = load_workbook(path, data_only=True)
-        ws = wb.active
+        ws = wb["Data"] if "Data" in wb.sheetnames else wb.active
 
         headers = []
         header_row_idx = None
         for idx, row in enumerate(ws.iter_rows(values_only=True), start=1):
             row_str = [str(c).strip() if c is not None else "" for c in row]
             if any("datum" in c.lower() for c in row_str) and any(
-                "value" in c.lower() or "vrijednost" in c.lower() or "količina" in c.lower()
+                "energija" in c.lower()
+                or "value" in c.lower()
+                or "vrijednost" in c.lower()
+                or "količina" in c.lower()
                 for c in row_str
             ):
                 headers = row_str
@@ -196,14 +257,27 @@ def read_xlsx_files(folder: str):
             continue
 
         obis_col = next(
-            (i for i, h in enumerate(headers) if "registar" in h.lower() or "obis" in h.lower() or "šifra" in h.lower()),
+            (i for i, h in enumerate(headers) if "obis" in h.lower() or "registar" in h.lower() or "šifra" in h.lower()),
             None,
         )
+        # Prednost ima "Vrijednost energija" nad "Vrijednost snaga"
         val_col = next(
-            (i for i, h in enumerate(headers) if "value" in h.lower() or "vrijednost" in h.lower() or "količina" in h.lower()),
+            (i for i, h in enumerate(headers) if "energija" in h.lower()),
             None,
         )
+        if val_col is None:
+            val_col = next(
+                (
+                    i
+                    for i, h in enumerate(headers)
+                    if ("vrijednost" in h.lower() and "snaga" not in h.lower())
+                    or "value" in h.lower()
+                    or "količina" in h.lower()
+                ),
+                None,
+            )
         datum_col = next((i for i, h in enumerate(headers) if "datum" in h.lower()), None)
+        vrijeme_col = next((i for i, h in enumerate(headers) if "vrijeme" in h.lower()), None)
 
         if val_col is None:
             continue
@@ -222,7 +296,8 @@ def read_xlsx_files(folder: str):
                 else "NEPOZNATO"
             )
             raw_datum = row[datum_col] if datum_col is not None and datum_col < len(row) else None
-            dt = _parse_datum_time(raw_datum)
+            raw_vrijeme = row[vrijeme_col] if vrijeme_col is not None and vrijeme_col < len(row) else None
+            dt = _parse_datum_time(raw_datum, raw_vrijeme)
             tarifa = _odredi_tarifu(obis, dt)
 
             key = (obis, tarifa)
@@ -274,27 +349,4 @@ def read_xlsx_files(folder: str):
 
 
 def main():
-    user = os.environ.get("HEP_USER", "").strip()
-    password = os.environ.get("HEP_PASS", "").strip()
-    omm = os.environ.get("OMM", "900237175").strip()
-
-    if not user or not password:
-        raise RuntimeError("Nedostaju HEP_USER ili HEP_PASS environment varijable.")
-
-    download_hep_files(user, password, omm)
-    summary = read_xlsx_files(DOWNLOAD_DIR)
-
-    payload = {
-        "omm": omm,
-        **summary,
-        "azurirano_utc": datetime.now(timezone.utc).isoformat(),
-    }
-
-    with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=2)
-
-    print("Gotovo:", json.dumps(payload, ensure_ascii=False))
-
-
-if __name__ == "__main__":
-    main()
+    user = os
