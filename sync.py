@@ -45,9 +45,18 @@ def download_hep_files(user: str, password: str, omm: str):
         print("URL nakon prijave:", page.url)
         print("Naslov stranice:", page.title())
 
-        links = page.locator("a, button").all_inner_texts()
-        clean_links = [re.sub(r"\s+", " ", txt).strip() for txt in links if txt and txt.strip()]
-        print("Pronađeni elementi (a/button):", clean_links[:40])
+        controls = page.locator("select, input, button, a, [role='button'], [role='tab']").all()
+            ctrl_info = []
+            for el in controls[:60]:
+                try:
+                    tag = el.evaluate("e => e.tagName.toLowerCase()")
+                    role = el.get_attribute("role") or ""
+                    name = el.get_attribute("name") or el.get_attribute("id") or el.get_attribute("placeholder") or ""
+                    txt = re.sub(r"\s+", " ", (el.inner_text() or "")).strip()
+                    ctrl_info.append(f"{tag}[role={role}][name={name}]: '{txt}'")
+                except Exception:
+                    pass
+            print("Kontrole na stranici:", ctrl_info)
 
         browser.close()
 
