@@ -30,6 +30,8 @@ def classify_tariff_winter(t_str):
 
 def download_hep_files(user: str, password: str, omm: str):
     os.makedirs(DOWNLOAD_DIR, exist_ok=True)
+    target_omm = omm.strip().lstrip("0")
+
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         context = browser.new_context(accept_downloads=True)
@@ -40,23 +42,44 @@ def download_hep_files(user: str, password: str, omm: str):
         page.locator('input[type="password"]').first.fill(password)
         page.locator('button[type="submit"], input[type="submit"]').first.click()
         page.wait_for_load_state("networkidle")
-        page.wait_for_timeout(3000)
 
-        print("URL nakon prijave:", page.url)
-        print("Naslov stranice:", page.title())
+        # Pričekaj da se učita tablica i mjerno mjesto
+        page.get_by_text("Datum", exact=False).first.wait_for(timeout=20000)
+        page.wait_for_timeout(2000)
 
-        controls = page.locator("select, input, button, a, [role='button'], [role='tab']").all()
-        ctrl_info = []
-        for el in controls[:60]:
+        # Ako postoji više mjernih mjesta na listi, klikni ono koje odgovara OMM-u
+        omm_item = page.locator("text=/0?900237175/").first
+        if omm_item.count() > 0:
             try:
-                tag = el.evaluate("e => e.tagName.toLowerCase()")
-                role = el.get_attribute("role") or ""
-                name = el.get_attribute("name") or el.get_attribute("id") or el.get_attribute("placeholder") or ""
-                txt = re.sub(r"\s+", " ", (el.inner_text() or "")).strip()
-                ctrl_info.append(f"{tag}[role={role}][name={name}]: '{txt}'")
+                omm_item.click(timeout=5000)
+                page.wait_for_timeout(1500)
             except Exception:
                 pass
-        print("Kontrole na stranici:", ctrl_info)
+
+        # Pronađi gumb za preuzimanje iznad tablice (blizu 'P+' / 'P-')
+        p_toggle = page.locator("button, [role='button'], div").filter(has_text=re.compile(r"^P\+$")).first
+        # Gumb za download je prethodni/susjedni gumb ili ikona u istom retku
+        row_buttons = p_toggle.locator("xpath=ancestor::*[2]//button").all()
+        download_btn = row_buttons[0] if len(row_buttons) >= 2 else page.locator("button").filter(has_not_text="KRIVULJE").filter(has_not_text="REGISTRI").filter(has_not_text="OBRAČUN").nth(1)
+
+        # 1. Preuzmi P+ (potrošnja)
+        with page.expect_download(timeout=20000) as dl1_info:
+            download_btn.click()
+        dl1 = dl1_info.value
+        dl1.save_as(os.path.join(DOWNLOAD_DIR, "potrosnja_P_plus.xlsx"))
+        print("Skinuto P+:", dl1.suggested_filename)
+
+        # 2. Prebaci na P- (proizvodnja) i preuzmi drugu datoteku
+        p_toggle.click()
+        page.wait_for_timeout(500)
+        page.get_by_text("P-", exact=True).last.click()
+        page.wait_for_timeout(2500)
+
+        with page.expect_download(timeout=20000) as dl2_info:
+            download_btn.click()
+        dl2 = dl2_info.value
+        dl2.save_as(os.path.join(DOWNLOAD_DIR, "proizvodnja_P_minus.xlsx"))
+        print("Skinuto P-:", dl2.suggested_filename)
 
         browser.close()
 
