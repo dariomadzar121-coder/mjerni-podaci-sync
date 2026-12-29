@@ -3,10 +3,10 @@
   "potrosnja_kwh": 740.858,
   "potrosnja_vt_kwh": 521.96,
   "potrosnja_nt_kwh": 218.898,
-  "proizvodnja_kwh": 0.0,
-  "proizvodnja_vt_kwh": 0.0,
+  "proizvodnja_kwh": 110.198,
+  "proizvodnja_vt_kwh": 110.198,
   "proizvodnja_nt_kwh": 0.0,
-  "razlika_plus_minus_kwh": 740.858,
+  "razlika_plus_minus_kwh": 630.66,
   "izvori": [
     {
       "datoteka": "potrosnja_P_plus.xlsx",
@@ -21,7 +21,14 @@
       "tarifa": "VT",
       "kwh": 521.96,
       "zapisa": 1528
+    },
+    {
+      "datoteka": "proizvodnja_P_minus.xlsx",
+      "obis": "LP: A-_T0",
+      "tarifa": "VT",
+      "kwh": 110.198,
+      "zapisa": 790
     }
   ],
-  "azurirano_utc": "2026-12-29T14:36:34.152715+00:00"
+  "azurirano_utc": "2026-12-29T14:41:52.461224+00:00"
 }
