@@ -1,14 +1,13 @@
-import hashlib
 import json
 import os
 from datetime import datetime
 from pathlib import Path
 import requests
+from playwright.sync_api import sync_playwright
 
 DATA_FILE = Path("data.json")
 HEP_DATA_FILE = Path("podaci.json")
 BASE_URL = "https://home.solarmanpv.com"
-TOKEN_URL = f"{BASE_URL}/mdc-eu/oauth2-s/oauth/token"
 
 
 def load_json(path: Path) -> dict:
@@ -38,6 +37,71 @@ def _extract_generation_value(payload: dict) -> float | None:
     return None
 
 
+def _get_solarman_token_via_browser(email: str, password: str) -> str:
+    captured_token: dict[str, str] = {}
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        context = browser.new_context(user_agent="Mozilla/5.0")
+        page = context.new_page()
+
+        def handle_response(response):
+            if "/oauth/token" in response.url and response.status == 200:
+                try:
+                    body = response.json()
+                    tok = (
+                        body.get("access_token")
+                        or (body.get("data") or {}).get("access_token")
+                        or (body.get("data") or {}).get("token")
+                    )
+                    if tok:
+                        captured_token["access_token"] = tok
+                except Exception:
+                    pass
+
+        page.on("response", handle_response)
+        page.goto(f"{BASE_URL}/", wait_until="networkidle", timeout=45000)
+
+        user_input = page.locator(
+            'input[type="text"], input[type="email"], input[placeholder*="mail" i], input[placeholder*="account" i], input[placeholder*="user" i]'
+        ).first
+        pass_input = page.locator('input[type="password"]').first
+
+        user_input.wait_for(state="visible", timeout=20000)
+        user_input.fill(email)
+        pass_input.fill(password)
+
+        submit_btn = page.locator(
+            'button[type="submit"], button:has-text("Log"), button:has-text("Sign")'
+        ).first
+        submit_btn.click()
+
+        page.wait_for_timeout(9000)
+
+        if not captured_token.get("access_token"):
+            storage_token = page.evaluate("""() => {
+                for (const store of [window.localStorage, window.sessionStorage]) {
+                    for (let i = 0; i < store.length; i++) {
+                        const k = store.key(i);
+                        const v = store.getItem(k) || '';
+                        if (k && k.toLowerCase().includes('token') && v.length > 20) {
+                            return v.replace(/^"|"$/g, '');
+                        }
+                    }
+                }
+                return null;
+            }""")
+            if storage_token:
+                captured_token["access_token"] = storage_token
+
+        browser.close()
+
+    token = captured_token.get("access_token")
+    if not token:
+        raise RuntimeError("Nije uspjelo dohvatiti Solarman access_token putem preglednika.")
+    return token
+
+
 def fetch_solarman_data() -> dict | None:
     email = os.getenv("SOLARMAN_EMAIL")
     password = os.getenv("SOLARMAN_PASSWORD")
@@ -52,42 +116,16 @@ def fetch_solarman_data() -> dict | None:
     month = now.month
     day = now.day
 
+    token = _get_solarman_token_via_browser(email, password)
+
     session = requests.Session()
     session.headers.update({
         "User-Agent": "Mozilla/5.0",
         "Accept": "application/json, text/plain, */*",
+        "Authorization": f"Bearer {token}",
     })
 
-    # 1. Prijava na Solarman (Form data + SHA-256 lozinka)
-    password_sha256 = hashlib.sha256(password.encode("utf-8")).hexdigest()
-    login_payload = {
-        "grant_type": "mdc_password",
-        "username": email,
-        "clear_text_pwd": password,
-        "password": password_sha256,
-        "identity_type": "2",
-        "client_id": "test",
-        "system": "SOLARMAN",
-        "area": "HR",
-    }
-
-    login_resp = session.post(
-        TOKEN_URL,
-        data=login_payload,
-        timeout=20,
-    )
-    login_resp.raise_for_status()
-    login_json_data = login_resp.json()
-
-    token = (
-        login_json_data.get("access_token")
-        or (login_json_data.get("data") or {}).get("access_token")
-        or (login_json_data.get("data") or {}).get("token")
-    )
-    if token:
-        session.headers["Authorization"] = f"Bearer {token}"
-
-    # 2. Dnevna proizvodnja (record -> statistics[0].generationValue)
+    # 1. Dnevna proizvodnja (record -> statistics[0].generationValue)
     record_url = f"{BASE_URL}/maintain-s/history/power/{plant_id}/record"
     record_resp = session.get(
         record_url,
@@ -97,7 +135,7 @@ def fetch_solarman_data() -> dict | None:
     record_resp.raise_for_status()
     today_kwh = _extract_generation_value(record_resp.json())
 
-    # 3. Mjesečna proizvodnja + dnevni niz za graf (stats/month)
+    # 2. Mjesečna proizvodnja + dnevni niz za graf (stats/month)
     month_url = f"{BASE_URL}/maintain-s/history/power/{plant_id}/stats/month"
     month_resp = session.get(
         month_url,
@@ -121,8 +159,7 @@ def fetch_solarman_data() -> dict | None:
                 daily_points.append({"day": int(d), "kwh": float(gv)})
     daily_kwh = sorted(daily_points, key=lambda x: x["day"])
 
-    # 4. Ukupna proizvodnja (total_mwh) i mjesečni niz (monthly_kwh)
-    # Dopunjujemo čim potvrdiš polje za ukupnu proizvodnju i godišnji endpoint
+    # 3. Ukupna proizvodnja (total_mwh) i mjesečni niz (monthly_kwh)
     total_mwh = None
     monthly_kwh = []
 
