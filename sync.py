@@ -2,7 +2,7 @@ import glob
 import json
 import os
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timezone
 from openpyxl import load_workbook
 from playwright.sync_api import sync_playwright
 
@@ -38,7 +38,8 @@ def download_hep_files(user: str, password: str, omm: str):
                 page.wait_for_timeout(1500)
             except Exception:
                 pass
-# Pronađi gumb za preuzimanje iznad tablice
+
+        # Pronađi gumb za preuzimanje iznad tablice
         p_select = page.locator("ng-select").filter(has_text="P+").last
         if p_select.count() > 0:
             header_box = p_select.locator("xpath=ancestor::*[2]")
@@ -83,6 +84,90 @@ def parse_number(val) -> float:
         return 0.0
 
 
+def _last_sunday_of_month(year: int, month: int) -> date:
+    if month == 12:
+        next_month_first = date(year + 1, 1, 1)
+    else:
+        next_month_first = date(year, month + 1, 1)
+    last_day = next_month_first.fromordinal(next_month_first.toordinal() - 1)
+    offset = (last_day.weekday() + 1) % 7
+    return last_day.fromordinal(last_day.toordinal() - offset)
+
+
+def _is_dst_hr(dt: datetime) -> bool:
+    d = dt.date()
+    dst_start = _last_sunday_of_month(d.year, 3)
+    dst_end = _last_sunday_of_month(d.year, 10)
+    return dst_start <= d < dst_end
+
+
+def _parse_datum_time(raw_val) -> datetime | None:
+    if raw_val is None:
+        return None
+    if isinstance(raw_val, datetime):
+        return raw_val
+    if isinstance(raw_val, date):
+        return datetime.combine(raw_val, time(0, 0))
+
+    s = str(raw_val).strip()
+    if not s:
+        return None
+
+    formats = [
+        "%d.%m.%Y %H:%M:%S",
+        "%d.%m.%Y %H:%M",
+        "%d.%m.%y %H:%M:%S",
+        "%d.%m.%y %H:%M",
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%d %H:%M",
+        "%Y-%m-%dT%H:%M:%S",
+        "%Y-%m-%dT%H:%M",
+    ]
+    for fmt in formats:
+        try:
+            return datetime.strptime(s, fmt)
+        except ValueError:
+            continue
+
+    m = re.search(r"(\d{1,2})\.(\d{1,2})\.(\d{2,4})\s+(\d{1,2}):(\d{2})", s)
+    if m:
+        day = int(m.group(1))
+        month = int(m.group(2))
+        year_raw = int(m.group(3))
+        year = 2000 + year_raw if year_raw < 100 else year_raw
+        hour = int(m.group(4))
+        minute = int(m.group(5))
+        try:
+            return datetime(year, month, day, hour, minute)
+        except ValueError:
+            return None
+
+    return None
+
+
+def _odredi_tarifu(obis: str, dt: datetime | None) -> str:
+    obis_up = obis.upper()
+    if "_T2" in obis_up or "NT" in obis_up:
+        return "NT"
+    if "_T1" in obis_up or "VT" in obis_up:
+        return "VT"
+
+    if dt is not None:
+        minutes_from_midnight = dt.hour * 60 + dt.minute
+        if _is_dst_hr(dt):
+            # Ljetno računanje: NT od 22:00 do 08:00
+            if minutes_from_midnight >= 22 * 60 or minutes_from_midnight < 8 * 60:
+                return "NT"
+            return "VT"
+        else:
+            # Zimsko računanje: NT od 21:00 do 07:00
+            if minutes_from_midnight >= 21 * 60 or minutes_from_midnight < 7 * 60:
+                return "NT"
+            return "VT"
+
+    return "VT"
+
+
 def read_xlsx_files(folder: str):
     files = glob.glob(os.path.join(folder, "*.xlsx"))
     potrosnja_vt = 0.0
@@ -110,8 +195,14 @@ def read_xlsx_files(folder: str):
         if not headers:
             continue
 
-        obis_col = next((i for i, h in enumerate(headers) if "registar" in h.lower() or "obis" in h.lower() or "šifra" in h.lower()), None)
-        val_col = next((i for i, h in enumerate(headers) if "value" in h.lower() or "vrijednost" in h.lower() or "količina" in h.lower()), None)
+        obis_col = next(
+            (i for i, h in enumerate(headers) if "registar" in h.lower() or "obis" in h.lower() or "šifra" in h.lower()),
+            None,
+        )
+        val_col = next(
+            (i for i, h in enumerate(headers) if "value" in h.lower() or "vrijednost" in h.lower() or "količina" in h.lower()),
+            None,
+        )
         datum_col = next((i for i, h in enumerate(headers) if "datum" in h.lower()), None)
 
         if val_col is None:
@@ -125,22 +216,14 @@ def read_xlsx_files(folder: str):
             if val == 0.0:
                 continue
 
-            obis = str(row[obis_col]).strip() if obis_col is not None and obis_col < len(row) and row[obis_col] else "NEPOZNATO"
-            datum_str = str(row[datum_col]).strip() if datum_col is not None and datum_col < len(row) and row[datum_col] else ""
-
-            # Odredi VT / NT prema tarifi ili vremenu ako nema oznake tarife
-            tarifa = "VT"
-            if "_T2" in obis or "NT" in obis.upper():
-                tarifa = "NT"
-            elif "_T1" in obis or "VT" in obis.upper():
-                tarifa = "VT"
-            else:
-                m = re.search(r"(\d{1,2}):(\d{2})", datum_str)
-                if m:
-                    sat = int(m.group(1))
-                    # Zimsko/standardno okvirno NT vs VT ako nije eksplicitno navedeno
-                    if sat >= 22 or sat < 7:
-                        tarifa = "NT"
+            obis = (
+                str(row[obis_col]).strip()
+                if obis_col is not None and obis_col < len(row) and row[obis_col]
+                else "NEPOZNATO"
+            )
+            raw_datum = row[datum_col] if datum_col is not None and datum_col < len(row) else None
+            dt = _parse_datum_time(raw_datum)
+            tarifa = _odredi_tarifu(obis, dt)
 
             key = (obis, tarifa)
             if key not in file_sums:
@@ -148,7 +231,11 @@ def read_xlsx_files(folder: str):
             file_sums[key]["kwh"] += val
             file_sums[key]["count"] += 1
 
-            is_minus = ("A-" in obis.upper()) or ("P-" in obis.upper()) or ("minus" in os.path.basename(path).lower())
+            is_minus = (
+                ("A-" in obis.upper())
+                or ("P-" in obis.upper())
+                or ("minus" in os.path.basename(path).lower())
+            )
             if is_minus:
                 if tarifa == "NT":
                     proizvodnja_nt += val
