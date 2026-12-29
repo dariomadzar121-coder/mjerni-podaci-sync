@@ -66,7 +66,10 @@ def _get_solarman_token_via_browser(email: str, password: str) -> str:
     with sync_playwright() as p:
         browser = p.chromium.launch(
             headless=True,
-            args=["--disable-blink-features=AutomationControlled"],
+            args=[
+                "--disable-blink-features=AutomationControlled",
+                "--no-sandbox",
+            ],
         )
         context = browser.new_context(
             user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
@@ -93,29 +96,40 @@ def _get_solarman_token_via_browser(email: str, password: str) -> str:
                         print(f"[Solarman debug] Greška pri parsiranju /oauth/token: {e}")
 
         page.on("response", handle_response)
-        page.goto(f"{BASE_URL}/", wait_until="domcontentloaded", timeout=45000)
+        page.goto(f"{BASE_URL}/login", wait_until="domcontentloaded", timeout=45000)
         page.wait_for_timeout(3000)
 
         _dismiss_cookie_banner(page)
 
         user_input = page.locator(
-            'input[type="text"], input[type="email"], input[placeholder*="mail" i], input[placeholder*="account" i], input[placeholder*="user" i]'
+            'input[placeholder*="email" i], input[placeholder*="username" i], input[type="text"], input[type="email"]'
         ).first
-        pass_input = page.locator('input[type="password"]').first
+        pass_input = page.locator('input[placeholder*="Password" i], input[type="password"]').first
 
         user_input.wait_for(state="visible", timeout=20000)
+        user_input.click()
         user_input.fill(email)
+
+        pass_input.wait_for(state="visible", timeout=20000)
+        pass_input.click()
         pass_input.fill(password)
 
         _dismiss_cookie_banner(page)
 
-        submit_btn = page.locator('#xmzd\\ login\\ btn, button[type="submit"], button:has-text("Log"), button:has-text("Sign")').first
+        submit_btn = page.locator(
+            '#xmzd\\ login\\ btn, button:has-text("Log in"), button[type="submit"]'
+        ).first
         submit_btn.wait_for(state="visible", timeout=15000)
 
-        for _ in range(15):
+        # Čekaj do 25s da Cloudflare prođe (Success!) i gumb Log in postane aktivan
+        for i in range(25):
             cls = submit_btn.get_attribute("class") or ""
             disabled_attr = submit_btn.get_attribute("disabled")
-            if "disabled" not in cls and "disable" not in cls and disabled_attr is None:
+            has_success = page.locator('text="Success!"').count() > 0
+            if has_success and "disabled" not in cls and "disable" not in cls and disabled_attr is None:
+                print(f"[Solarman debug] Cloudflare Success! i gumb aktivan nakon {i+1}s")
+                break
+            if "disabled" not in cls and "disable" not in cls and disabled_attr is None and i >= 5:
                 break
             page.wait_for_timeout(1000)
 
