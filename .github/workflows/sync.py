@@ -62,14 +62,3 @@ def update_dashboard_data(path: Path = DATA_FILE) -> None:
 
 if __name__ == "__main__":
     update_dashboard_data()
-1
-Zamijeni sadržaj sync.py na GitHubu
-.github/workflows/sync.py
-Otvori .github/workflows/sync.py, klikni olovčicu za uređivanje, zalijepi kod iznad i spremi (Commit changes).
-Verification: Datoteka se sprema bez sintaktičkih grešaka i više ne uvozi playwright ni requests.
-
-2
-Ukloni Playwright instalaciju i SOLARMAN_* tajne
-.github/workflows/sync.yml
-U .github/workflows/sync.yml makni playwright / playwright install ... i SOLARMAN_* linije iz env:, te obriši SOLARMAN_* tajne u Settings → Secrets and variables → Actions.
-Verification: Workflow se pokreće znatno brže i završava sa zelenim statusom bez pokušaja prijave na Solarman.
