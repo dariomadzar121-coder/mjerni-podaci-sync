@@ -84,7 +84,7 @@ def download_hep_files(user: str, password: str, omm: str):
     dl2.save_as(os.path.join(DOWNLOAD_DIR, "proizvodnja_P_minus.xlsx"))
     print("Skinuto P-:", dl2.suggested_filename)
 
-        browser.close()
+    browser.close()
 
 
 def read_xlsx_files(folder: str):
