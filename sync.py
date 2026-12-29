@@ -70,16 +70,19 @@ def download_hep_files(user: str, password: str, omm: str):
         print("Skinuto P+:", dl1.suggested_filename)
 
         # 2. Prebaci na P- (proizvodnja) i preuzmi drugu datoteku
-        p_toggle.click()
-        page.wait_for_timeout(500)
-        page.get_by_text("P-", exact=True).last.click()
-        page.wait_for_timeout(2500)
+    p_toggle = page.locator("button, [role='button'], [role='combobox'], div, span").filter(has_text=re.compile(r"\bP\+\b|P\+")).last
+    p_toggle.click(timeout=10000)
+    page.wait_for_timeout(600)
 
-        with page.expect_download(timeout=20000) as dl2_info:
-            download_btn.click()
-        dl2 = dl2_info.value
-        dl2.save_as(os.path.join(DOWNLOAD_DIR, "proizvodnja_P_minus.xlsx"))
-        print("Skinuto P-:", dl2.suggested_filename)
+    p_minus_opt = page.locator("li, option, [role='option'], button, div, span").filter(has_text=re.compile(r"\bP-\b|P-")).last
+    p_minus_opt.click(timeout=10000)
+    page.wait_for_timeout(2500)
+
+    with page.expect_download(timeout=20000) as dl2_info:
+        download_btn.click()
+    dl2 = dl2_info.value
+    dl2.save_as(os.path.join(DOWNLOAD_DIR, "proizvodnja_P_minus.xlsx"))
+    print("Skinuto P-:", dl2.suggested_filename)
 
         browser.close()
 
