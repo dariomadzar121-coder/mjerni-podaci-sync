@@ -12,7 +12,6 @@ OUTPUT_FILE = "podaci.json"
 
 
 def _click_p_minus_and_download(page, download_btn):
-    # Pronađi ng-select koji trenutno prikazuje P+ (ili bilo koji ng-select s P+)
     dropdown = page.locator("ng-select").filter(has_text="P+").last
     if dropdown.count() == 0:
         dropdown = page.locator("ng-select").last
@@ -25,21 +24,18 @@ def _click_p_minus_and_download(page, download_btn):
     dropdown.click(timeout=8000)
     page.wait_for_timeout(600)
 
-    # Pokušaj pronaći opciju P- u otvorenom izborniku
     option = (
         page.locator(".ng-dropdown-panel .ng-option, [role='option'], .ng-option")
         .filter(has_text="P-")
         .first
     )
     if option.count() == 0:
-        # Ponekad u izborniku piše nešto drugo vezano uz proizvodnju / minus
         page.keyboard.press("ArrowDown")
         page.wait_for_timeout(300)
         page.keyboard.press("Enter")
     else:
         option.click(timeout=8000)
 
-    # Pričekaj da se tablica osvježi nakon promjene P+ -> P-
     page.wait_for_timeout(2500)
     try:
         page.wait_for_load_state("networkidle", timeout=8000)
@@ -69,11 +65,9 @@ def download_hep_files(user: str, password: str, omm: str):
         page.locator('button[type="submit"], input[type="submit"]').first.click()
         page.wait_for_load_state("networkidle")
 
-        # Pričekaj da se učita tablica i mjerno mjesto
         page.get_by_text("Datum", exact=False).first.wait_for(timeout=20000)
         page.wait_for_timeout(2000)
 
-        # Ako postoji više mjernih mjesta na listi, klikni ono koje odgovara OMM-u
         omm_item = page.locator(f"text=/{target_omm}/").first
         if omm_item.count() > 0:
             try:
@@ -82,7 +76,6 @@ def download_hep_files(user: str, password: str, omm: str):
             except Exception:
                 pass
 
-        # Pronađi gumb za preuzimanje iznad tablice
         p_select = page.locator("ng-select").filter(has_text="P+").last
         if p_select.count() > 0:
             header_box = p_select.locator("xpath=ancestor::*[2]")
@@ -98,14 +91,12 @@ def download_hep_files(user: str, password: str, omm: str):
 
         download_btn.wait_for(state="visible", timeout=10000)
 
-        # 1. Preuzmi P+ (potrošnja)
         with page.expect_download(timeout=25000) as dl1_info:
             download_btn.click()
         dl1 = dl1_info.value
         dl1.save_as(os.path.join(DOWNLOAD_DIR, "potrosnja_P_plus.xlsx"))
         print("Skinuto P+:", dl1.suggested_filename)
 
-        # 2. Prebaci na P- (proizvodnja) i preuzmi drugu datoteku
         try:
             _click_p_minus_and_download(page, download_btn)
         except Exception as e:
@@ -167,7 +158,6 @@ def _parse_hep_date(raw_date) -> date | None:
     if not s:
         return None
 
-    # HEP zapis bez vodeće nule na danu: 1122026 -> 1.12.2026, 31122026 -> 31.12.2026
     if s.isdigit():
         if len(s) == 7:
             day, month, year = int(s[0]), int(s[1:3]), int(s[3:7])
@@ -262,12 +252,10 @@ def _odredi_tarifu(obis: str, dt: datetime | None) -> str:
     if dt is not None:
         minutes_from_midnight = dt.hour * 60 + dt.minute
         if _is_dst_hr(dt):
-            # Ljetno računanje: NT od 22:00 do 08:00
             if minutes_from_midnight >= 22 * 60 or minutes_from_midnight < 8 * 60:
                 return "NT"
             return "VT"
         else:
-            # Zimsko računanje: NT od 21:00 do 07:00
             if minutes_from_midnight >= 21 * 60 or minutes_from_midnight < 7 * 60:
                 return "NT"
             return "VT"
@@ -423,4 +411,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main(
+    main()
