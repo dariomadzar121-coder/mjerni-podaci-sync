@@ -37,6 +37,53 @@ def _extract_generation_value(payload: dict) -> float | None:
     return None
 
 
+def _refresh_solarman_token(refresh_token: str) -> tuple[str | None, str | None]:
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "Accept": "application/json, text/plain, */*",
+        "Content-Type": "application/json",
+        "Origin": BASE_URL,
+        "Referer": f"{BASE_URL}/",
+        "Log-Area": "HR",
+        "Log-Channel": "Web",
+        "Log-Client-Version": "1.8.0",
+        "Log-Country": "HR",
+    }
+
+    # Pokušaj standardne refresh putanje i payload varijante bez blokiranja cijelog runa
+    candidates = [
+        (f"{BASE_URL}/oauth/token", {"grant_type": "refresh_token", "refresh_token": refresh_token}),
+        (f"{BASE_URL}/oauth/token", {"refresh_token": refresh_token}),
+        (f"{BASE_URL}/oauth/refresh", {"refresh_token": refresh_token}),
+    ]
+
+    for url, payload in candidates:
+        try:
+            resp = requests.post(url, json=payload, headers=headers, timeout=20)
+            print(f"[Solarman refresh test] {url} -> status {resp.status_code}")
+            if resp.status_code == 200:
+                body = resp.json() if resp.text else {}
+                access = (
+                    body.get("access_token")
+                    or (body.get("data") or {}).get("access_token")
+                    or (body.get("data") or {}).get("token")
+                )
+                new_refresh = (
+                    body.get("refresh_token")
+                    or (body.get("data") or {}).get("refresh_token")
+                    or refresh_token
+                )
+                if access:
+                    return access, new_refresh
+                print(f"[Solarman refresh test] 200 bez access_token-a, ključevi: {list(body.keys())}")
+            else:
+                print(f"[Solarman refresh test] Odgovor ({resp.status_code}): {resp.text[:200]}")
+        except Exception as e:
+            print(f"[Solarman refresh test] Greška za {url}: {e}")
+
+    return None, None
+
+
 def _dismiss_cookie_banner(page) -> None:
     cookie_selectors = [
         '.igen-cookie-consent button:has-text("Accept")',
@@ -86,7 +133,6 @@ def _dismiss_modal_dialog(page) -> None:
             try:
                 btn = page.locator(sel).first
                 if btn.is_visible(timeout=1000):
-                    print(f"[Solarman debug] Zatvaram modal preko selektora: {sel}")
                     btn.click(force=True, timeout=3000)
                     page.wait_for_timeout(800)
                     clicked = True
@@ -120,22 +166,18 @@ def _get_solarman_token_via_browser(email: str, password: str) -> str:
         page = context.new_page()
 
         def handle_response(response):
-            if "/oauth/token" in response.url:
-                print(f"[Solarman debug] /oauth/token status: {response.status}")
-                if response.status == 200:
-                    try:
-                        body = response.json()
-                        tok = (
-                            body.get("access_token")
-                            or (body.get("data") or {}).get("access_token")
-                            or (body.get("data") or {}).get("token")
-                        )
-                        if tok:
-                            captured_token["access_token"] = tok
-                        else:
-                            print(f"[Solarman debug] Ključevi u odgovoru: {list(body.keys())}")
-                    except Exception as e:
-                        print(f"[Solarman debug] Greška pri parsiranju /oauth/token: {e}")
+            if "/oauth/token" in response.url and response.status == 200:
+                try:
+                    body = response.json()
+                    tok = (
+                        body.get("access_token")
+                        or (body.get("data") or {}).get("access_token")
+                        or (body.get("data") or {}).get("token")
+                    )
+                    if tok:
+                        captured_token["access_token"] = tok
+                except Exception:
+                    pass
 
         page.on("response", handle_response)
         page.goto(f"{BASE_URL}/login", wait_until="domcontentloaded", timeout=45000)
@@ -165,48 +207,15 @@ def _get_solarman_token_via_browser(email: str, password: str) -> str:
         ).first
         submit_btn.wait_for(state="visible", timeout=15000)
 
-        for i in range(25):
+        for _ in range(15):
             cls = submit_btn.get_attribute("class") or ""
             disabled_attr = submit_btn.get_attribute("disabled")
-            has_success = page.locator('text="Success!"').count() > 0
-            if has_success and "disabled" not in cls and "disable" not in cls and disabled_attr is None:
-                print(f"[Solarman debug] Cloudflare Success! i gumb aktivan nakon {i+1}s")
-                break
-            if "disabled" not in cls and "disable" not in cls and disabled_attr is None and i >= 5:
+            if "disabled" not in cls and "disable" not in cls and disabled_attr is None:
                 break
             page.wait_for_timeout(1000)
 
-        print(f"[Solarman debug] Klasa gumba prije klika: {submit_btn.get_attribute('class')}")
         submit_btn.click(force=True, timeout=15000)
-
-        page.wait_for_timeout(12000)
-        print(f"[Solarman debug] URL nakon prijave: {page.url}")
-
-        if not captured_token.get("access_token"):
-            storage_info = page.evaluate("""() => {
-                const found = [];
-                for (const store of [window.localStorage, window.sessionStorage]) {
-                    for (let i = 0; i < store.length; i++) {
-                        const k = store.key(i);
-                        const v = store.getItem(k) || '';
-                        if (k && (k.toLowerCase().includes('token') || k.toLowerCase().includes('auth') || k.toLowerCase().includes('user'))) {
-                            found.push({key: k, len: v.length, sample: v.slice(0, 30)});
-                        }
-                    }
-                }
-                return found;
-            }""")
-            print(f"[Solarman debug] Storage stavke: {storage_info}")
-
-            for item in storage_info:
-                if "token" in item["key"].lower() and item["len"] > 20:
-                    val = page.evaluate(
-                        """(k) => (window.localStorage.getItem(k) || window.sessionStorage.getItem(k) || '').replace(/^"|"$/g, '')""",
-                        item["key"],
-                    )
-                    if val:
-                        captured_token["access_token"] = val
-                        break
+        page.wait_for_timeout(10000)
 
         browser.close()
 
@@ -220,9 +229,10 @@ def fetch_solarman_data() -> dict | None:
     email = os.getenv("SOLARMAN_EMAIL")
     password = os.getenv("SOLARMAN_PASSWORD")
     plant_id = os.getenv("SOLARMAN_PLANT_ID")
+    refresh_token = os.getenv("SOLARMAN_REFRESH_TOKEN")
 
-    if not email or not password or not plant_id:
-        print("Nedostaju SOLARMAN_EMAIL, SOLARMAN_PASSWORD ili SOLARMAN_PLANT_ID.")
+    if not plant_id:
+        print("Nedostaje SOLARMAN_PLANT_ID.")
         return None
 
     now = datetime.now()
@@ -230,7 +240,17 @@ def fetch_solarman_data() -> dict | None:
     month = now.month
     day = now.day
 
-    token = _get_solarman_token_via_browser(email, password)
+    token = None
+    if refresh_token:
+        token, rotated_refresh = _refresh_solarman_token(refresh_token)
+        if rotated_refresh and rotated_refresh != refresh_token:
+            print("[Solarman refresh test] Vraćen je novi refresh_token — ako test prođe, trebat će ga ažurirati u Secretu.")
+
+    if not token:
+        if not email or not password:
+            print("Nema važećeg tokena iz refresh_token-a i nedostaju SOLARMAN_EMAIL / SOLARMAN_PASSWORD.")
+            return None
+        token = _get_solarman_token_via_browser(email, password)
 
     session = requests.Session()
     session.headers.update({
