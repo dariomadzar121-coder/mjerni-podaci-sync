@@ -9,6 +9,7 @@ from playwright.sync_api import sync_playwright
 LOGIN_URL = "https://mjerenje.hep.hr"
 DOWNLOAD_DIR = "downloads"
 OUTPUT_FILE = "podaci.json"
+HISTORY_FILE = "povijest_salda.json"
 
 # Tarifni parametri prema računu (HEPI bijeli / E-K-N-BIJ1, PDV 13%)
 CIJENA_OPSKRBA_VT = 0.097189
@@ -19,7 +20,13 @@ CIJENA_PRIJENOS_VT = 0.021256
 CIJENA_PRIJENOS_NT = 0.008175
 CIJENA_OIE = 0.013239
 CIJENA_SOLIDARNA = 0.003982
-UKLJUCI_POPUST_SOLIDARNA = True  # Na računu 11/2026 solidarna naknada je poništena popustom
+UKLJUCI_POPUST_SOLIDARNA = True
+
+# Otkupna cijena viška predane energije (prema računu 08/2026: 59,79 € / 769 kWh)
+CIJENA_OTKUPA_EUR_KWH = 0.077751
+
+# Bazni saldo (330,48 € preplata na računu 11/2026 minus 111,00 € račun 11/2026)
+POCETNI_SALDO_EUR = 219.48
 
 FIKS_OPSKRBA_MJ = 0.982
 FIKS_MJERNA_MJ = 1.983
@@ -290,9 +297,16 @@ def _odredi_tarifu(obis: str, dt: datetime | None) -> str:
 
 
 def _izracunaj_trosak(potrosnja_vt: float, potrosnja_nt: float, proizvodnja_vt: float, proizvodnja_nt: float):
-    neto_vt = round(potrosnja_vt - proizvodnja_vt, 3)
-    neto_nt = round(potrosnja_nt - proizvodnja_nt, 3)
+    diff_vt = potrosnja_vt - proizvodnja_vt
+    diff_nt = potrosnja_nt - proizvodnja_nt
+
+    neto_vt = round(max(0.0, diff_vt), 3)
+    neto_nt = round(max(0.0, diff_nt), 3)
     neto_kwh = round(neto_vt + neto_nt, 3)
+
+    visak_vt = round(max(0.0, -diff_vt), 3)
+    visak_nt = round(max(0.0, -diff_nt), 3)
+    visak_kwh = round(visak_vt + visak_nt, 3)
 
     sol_efektivna = 0.0 if UKLJUCI_POPUST_SOLIDARNA else CIJENA_SOLIDARNA
     jed_vt_bez_pdv = CIJENA_OPSKRBA_VT + CIJENA_DISTR_VT + CIJENA_PRIJENOS_VT + CIJENA_OIE + sol_efektivna
@@ -306,16 +320,30 @@ def _izracunaj_trosak(potrosnja_vt: float, potrosnja_nt: float, proizvodnja_vt: 
     fiksni_trosak_eur = round((FIKS_OPSKRBA_MJ + FIKS_MJERNA_MJ) * (1.0 + PDV_STOPA), 2)
     ukupni_trosak_sa_pdv_eur = round(trosak_vt_eur + trosak_nt_eur + fiksni_trosak_eur, 2)
 
+    otkup_vt_eur = round(visak_vt * CIJENA_OTKUPA_EUR_KWH, 2)
+    otkup_nt_eur = round(visak_nt * CIJENA_OTKUPA_EUR_KWH, 2)
+    otkup_ukupno_eur = round(otkup_vt_eur + otkup_nt_eur, 2)
+
+    bilanca_eur = round(otkup_ukupno_eur - ukupni_trosak_sa_pdv_eur, 2)
+
     return {
         "neto_kwh": neto_kwh,
         "neto_vt_kwh": neto_vt,
         "neto_nt_kwh": neto_nt,
+        "visak_kwh": visak_kwh,
+        "visak_vt_kwh": visak_vt,
+        "visak_nt_kwh": visak_nt,
         "cijena_vt_eur_kwh": round(jed_vt_sa_pdv, 6),
         "cijena_nt_eur_kwh": round(jed_nt_sa_pdv, 6),
+        "cijena_otkupa_eur_kwh": CIJENA_OTKUPA_EUR_KWH,
         "trosak_vt_eur": trosak_vt_eur,
         "trosak_nt_eur": trosak_nt_eur,
         "fiksni_trosak_eur": fiksni_trosak_eur,
         "ukupni_trosak_sa_pdv_eur": ukupni_trosak_sa_pdv_eur,
+        "otkup_vt_eur": otkup_vt_eur,
+        "otkup_nt_eur": otkup_nt_eur,
+        "otkup_ukupno_eur": otkup_ukupno_eur,
+        "bilanca_eur": bilanca_eur,
     }
 
 
@@ -327,6 +355,7 @@ def read_xlsx_files(folder: str):
     proizvodnja_nt = 0.0
     datoteke_info = []
     unrecognized_logged = 0
+    zadnji_datum: date | None = None
 
     for path in sorted(files):
         wb = load_workbook(path, data_only=True)
@@ -389,7 +418,10 @@ def read_xlsx_files(folder: str):
             raw_vrijeme = row[vrijeme_col] if vrijeme_col is not None and vrijeme_col < len(row) else None
             dt = _parse_datum_time(raw_datum, raw_vrijeme)
 
-            if dt is None and unrecognized_logged < 3:
+            if dt is not None:
+                if zadnji_datum is None or dt.date() > zadnji_datum:
+                    zadnji_datum = dt.date()
+            elif unrecognized_logged < 3:
                 print("NEPREPOZNAT DATUM:", repr(raw_datum), repr(raw_vrijeme), "datoteka:", os.path.basename(path))
                 unrecognized_logged += 1
 
@@ -432,7 +464,12 @@ def read_xlsx_files(folder: str):
     proizvodnja_kwh = round(proizvodnja_vt + proizvodnja_nt, 3)
     obracun = _izracunaj_trosak(potrosnja_vt, potrosnja_nt, proizvodnja_vt, proizvodnja_nt)
 
+    referentni_datum = zadnji_datum or datetime.now(timezone.utc).date()
+    mjesec_kljuc = f"{referentni_datum.year:04d}-{referentni_datum.month:02d}"
+
     return {
+        "mjesec": mjesec_kljuc,
+        "zadnji_datum": referentni_datum.isoformat(),
         "potrosnja_kwh": potrosnja_kwh,
         "potrosnja_vt_kwh": round(potrosnja_vt, 3),
         "potrosnja_nt_kwh": round(potrosnja_nt, 3),
@@ -445,6 +482,35 @@ def read_xlsx_files(folder: str):
     }
 
 
+def _azuriraj_povijest_i_saldo(summary: dict) -> tuple[dict, float]:
+    povijest = {}
+    if os.path.exists(HISTORY_FILE):
+        try:
+            with open(HISTORY_FILE, "r", encoding="utf-8") as f:
+                loaded = json.load(f)
+                if isinstance(loaded, dict):
+                    povijest = loaded
+        except Exception:
+            povijest = {}
+
+    mjesec = summary["mjesec"]
+    povijest[mjesec] = {
+        "zadnji_datum": summary["zadnji_datum"],
+        "bilanca_eur": summary["bilanca_eur"],
+        "trosak_eur": summary["ukupni_trosak_sa_pdv_eur"],
+        "otkup_eur": summary["otkup_ukupno_eur"],
+        "visak_kwh": summary["visak_kwh"],
+        "neto_kwh": summary["neto_kwh"],
+    }
+
+    with open(HISTORY_FILE, "w", encoding="utf-8") as f:
+        json.dump(povijest, f, ensure_ascii=False, indent=2, sort_keys=True)
+
+    zbroj_mjeseci = sum(float(v.get("bilanca_eur", 0.0)) for v in povijest.values())
+    ukupni_saldo = round(POCETNI_SALDO_EUR + zbroj_mjeseci, 2)
+    return povijest, ukupni_saldo
+
+
 def main():
     user = os.environ.get("HEP_USER", "").strip()
     password = os.environ.get("HEP_PASS", "").strip()
@@ -455,10 +521,14 @@ def main():
 
     download_hep_files(user, password, omm)
     summary = read_xlsx_files(DOWNLOAD_DIR)
+    povijest, ukupni_saldo = _azuriraj_povijest_i_saldo(summary)
 
     payload = {
         "omm": omm,
         **summary,
+        "pocetni_saldo_eur": POCETNI_SALDO_EUR,
+        "ukupni_saldo_eur": ukupni_saldo,
+        "povijest_mjeseci": povijest,
         "azurirano_utc": datetime.now(timezone.utc).isoformat(),
     }
 
