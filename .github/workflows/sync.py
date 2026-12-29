@@ -37,12 +37,37 @@ def _extract_generation_value(payload: dict) -> float | None:
     return None
 
 
+def _dismiss_cookie_banner(page) -> None:
+    cookie_selectors = [
+        '.igen-cookie-consent button:has-text("Accept")',
+        '.igen-cookie-consent button:has-text("Agree")',
+        '.igen-cookie-consent button:has-text("OK")',
+        '.igen-cookie-consent button:has-text("Got it")',
+        '.igen-cookie-consent button',
+        'button:has-text("Accept All")',
+        'button:has-text("Accept all")',
+        'button:has-text("Allow all")',
+        'button:has-text("Prihvati")',
+    ]
+    for sel in cookie_selectors:
+        try:
+            btn = page.locator(sel).first
+            if btn.is_visible(timeout=1500):
+                btn.click(force=True, timeout=3000)
+                page.wait_for_timeout(500)
+                return
+        except Exception:
+            pass
+
+
 def _get_solarman_token_via_browser(email: str, password: str) -> str:
     captured_token: dict[str, str] = {}
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        context = browser.new_context(user_agent="Mozilla/5.0")
+        context = browser.new_context(
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        )
         page = context.new_page()
 
         def handle_response(response):
@@ -60,7 +85,10 @@ def _get_solarman_token_via_browser(email: str, password: str) -> str:
                     pass
 
         page.on("response", handle_response)
-        page.goto(f"{BASE_URL}/", wait_until="networkidle", timeout=45000)
+        page.goto(f"{BASE_URL}/", wait_until="domcontentloaded", timeout=45000)
+        page.wait_for_timeout(3000)
+
+        _dismiss_cookie_banner(page)
 
         user_input = page.locator(
             'input[type="text"], input[type="email"], input[placeholder*="mail" i], input[placeholder*="account" i], input[placeholder*="user" i]'
@@ -71,12 +99,22 @@ def _get_solarman_token_via_browser(email: str, password: str) -> str:
         user_input.fill(email)
         pass_input.fill(password)
 
-        submit_btn = page.locator(
-            'button[type="submit"], button:has-text("Log"), button:has-text("Sign")'
-        ).first
-        submit_btn.click()
+        _dismiss_cookie_banner(page)
 
-        page.wait_for_timeout(9000)
+        submit_btn = page.locator('#xmzd\\ login\\ btn, button[type="submit"], button:has-text("Log"), button:has-text("Sign")').first
+        submit_btn.wait_for(state="visible", timeout=15000)
+
+        # Čekaj kratko da gumb postane aktivan (ako Cloudflare / validacija to odradi)
+        for _ in range(15):
+            cls = submit_btn.get_attribute("class") or ""
+            disabled_attr = submit_btn.get_attribute("disabled")
+            if "disabled" not in cls and "disable" not in cls and disabled_attr is None:
+                break
+            page.wait_for_timeout(1000)
+
+        submit_btn.click(force=True, timeout=15000)
+
+        page.wait_for_timeout(10000)
 
         if not captured_token.get("access_token"):
             storage_token = page.evaluate("""() => {
