@@ -25,6 +25,9 @@ UKLJUCI_POPUST_SOLIDARNA = True
 # Otkupna cijena viška predane energije (prema računu 08/2026: 59,79 € / 769 kWh)
 CIJENA_OTKUPA_EUR_KWH = 0.077751
 
+# Bazni saldo u pozadini (stvarna preplata s računa; na ekranu se prikazuje samo "Saldo")
+POCETNI_SALDO_EUR = 219.48
+
 FIKS_OPSKRBA_MJ = 0.982
 FIKS_MJERNA_MJ = 1.983
 PDV_STOPA = 0.13
@@ -521,7 +524,6 @@ def _izracunaj_ciklus(ref_date: date, povijest: dict) -> dict:
         if start_d <= prvi_dan_mj < end_d:
             preuzeto_mj = float(stavka.get("preuzeto_kwh", stavka.get("potrosnja_kwh", 0.0)) or 0.0)
             predano_mj = float(stavka.get("predano_kwh", stavka.get("proizvodnja_kwh", 0.0)) or 0.0)
-            # Mjesec s viškom predaje (otkupljuje se) ne oduzima od ostalih mjeseci u ciklusu -> doprinos je 0.0
             saldo_ciklusa += max(0.0, preuzeto_mj - predano_mj)
 
     preuzeto_ciklus = round(max(0.0, saldo_ciklusa), 3)
@@ -577,7 +579,7 @@ def _azuriraj_povijest_i_saldo(summary: dict) -> tuple[dict, float]:
         json.dump(povijest, f, ensure_ascii=False, indent=2, sort_keys=True)
 
     zbroj_mjeseci = sum(float(v.get("bilanca_eur", 0.0)) for v in povijest.values())
-    ukupni_saldo = round(zbroj_mjeseci, 2)
+    ukupni_saldo = round(POCETNI_SALDO_EUR + zbroj_mjeseci, 2)
     return povijest, ukupni_saldo
 
 
@@ -599,6 +601,7 @@ def main():
     payload = {
         "omm": omm,
         **summary,
+        "pocetni_saldo_eur": POCETNI_SALDO_EUR,
         "ukupni_saldo_eur": ukupni_saldo,
         "ciklus": ciklus_info,
         "povijest_mjeseci": povijest,
