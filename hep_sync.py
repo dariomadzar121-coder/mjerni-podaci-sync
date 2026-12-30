@@ -524,7 +524,8 @@ def _izracunaj_ciklus(ref_date: date, povijest: dict) -> dict:
         if start_d <= prvi_dan_mj < end_d:
             preuzeto_mj = float(stavka.get("preuzeto_kwh", stavka.get("potrosnja_kwh", 0.0)) or 0.0)
             predano_mj = float(stavka.get("predano_kwh", stavka.get("proizvodnja_kwh", 0.0)) or 0.0)
-            saldo_ciklusa += (preuzeto_mj - predano_mj)
+            # Mjesec s viškom predaje (otkupljuje se) ne oduzima od ostalih mjeseci u ciklusu -> doprinos je 0.0
+            saldo_ciklusa += max(0.0, preuzeto_mj - predano_mj)
 
     preuzeto_ciklus = round(max(0.0, saldo_ciklusa), 3)
     visak_ciklusa = round(max(0.0, -saldo_ciklusa), 3)
