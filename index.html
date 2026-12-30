@@ -225,7 +225,7 @@
       <div class="ciklus-header">
         <div>
           <div class="ciklus-naziv" id="ciklus-naziv">Zimski ciklus</div>
-          <div class="ciklus-raspon" id="ciklus-raspon">01.10. – 01.03. · Preuzeto iz mreže (P+) · Limit 3.000 kWh</div>
+          <div class="ciklus-raspon" id="ciklus-raspon">01.10. – 31.03. · Preuzeto iz mreže (P+) · Limit 3.000 kWh</div>
         </div>
         <div class="ciklus-pct" id="ciklus-pct">0,0%</div>
       </div>
@@ -395,22 +395,22 @@
       let naziv, raspon, startUtc, endUtc, ciklusId;
       if (m > 10 || (m === 10 && day >= 1)) {
         naziv = "Zimski ciklus";
-        raspon = "01.10. – 01.03.";
+        raspon = "01.10. – 31.03.";
         startUtc = new Date(Date.UTC(y, 9, 1));
-        endUtc = new Date(Date.UTC(y + 1, 2, 1));
+        endUtc = new Date(Date.UTC(y + 1, 3, 1));
         ciklusId = `${y}-10_${y + 1}-03`;
-      } else if (m < 3 || (m === 3 && day < 1)) {
+      } else if (m < 4 || (m === 4 && day < 1)) {
         naziv = "Zimski ciklus";
-        raspon = "01.10. – 01.03.";
+        raspon = "01.10. – 31.03.";
         startUtc = new Date(Date.UTC(y - 1, 9, 1));
-        endUtc = new Date(Date.UTC(y, 2, 1));
+        endUtc = new Date(Date.UTC(y, 3, 1));
         ciklusId = `${y - 1}-10_${y}-03`;
       } else {
         naziv = "Ljetni ciklus";
-        raspon = "01.03. – 01.10.";
-        startUtc = new Date(Date.UTC(y, 2, 1));
+        raspon = "01.04. – 30.09.";
+        startUtc = new Date(Date.UTC(y, 3, 1));
         endUtc = new Date(Date.UTC(y, 9, 1));
-        ciklusId = `${y}-03_${y}-10`;
+        ciklusId = `${y}-04_${y}-09`;
       }
 
       let zbroj = 0;
@@ -469,7 +469,7 @@
 
       document.getElementById("ciklus-naziv").textContent = c.naziv || "Zimski ciklus";
       document.getElementById("ciklus-raspon").textContent =
-        `${c.raspon || "01.10. – 01.03."} · Preuzeto iz mreže (P+) · Limit ${limit.toLocaleString("hr-HR")} kWh`;
+        `${c.raspon || "01.10. – 31.03."} · Preuzeto iz mreže (P+) · Limit ${limit.toLocaleString("hr-HR")} kWh`;
 
       const pctEl = document.getElementById("ciklus-pct");
       pctEl.textContent = `${pct.toLocaleString("hr-HR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
