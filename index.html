@@ -349,10 +349,10 @@
         <div class="saldo-val" id="bilanca-mjeseca-eur">— €</div>
       </div>
       <div class="saldo-top" style="margin-top: 6px;">
-        <div class="saldo-title">Ukupni saldo (zbroj mjesečnih bilanci)</div>
+        <div class="saldo-title">Ukupni saldo (ažurno kroz mjesece)</div>
         <div class="saldo-val" id="ukupni-saldo-eur">— €</div>
       </div>
-      <div class="saldo-sub" id="saldo-detalj">Ažurira se automatski prema mjesečnim bilancama (viškovi +, manjkovi −).</div>
+      <div class="saldo-sub" id="saldo-detalj">Ažurira se automatski svaki dan prema podacima za mjesec.</div>
     </div>
 
     <!-- DNEVNA POTROŠNJA SALDA I LOAD BAR -->
@@ -664,7 +664,7 @@
 
       const entries = Object.entries(r.povijest || {}).sort((a, b) => a[0].localeCompare(b[0]));
       const ukupnoPlus = entries.reduce((acc, [, v]) => acc + Math.max(0, Number(v?.bilanca_eur ?? 0)), 0);
-      const maxRef = Math.max(ukupnoPlus, Math.abs(r.ukupniSaldo), 1);
+      const maxRef = Math.max(r.pocetniSaldo + ukupnoPlus, Math.abs(r.ukupniSaldo), 1);
       const pct = Math.max(0, Math.min(100, (Math.max(0, r.ukupniSaldo) / maxRef) * 100));
 
       const pctEl = document.getElementById("saldo-bar-pct");
@@ -826,6 +826,7 @@
 
       const bilancaMjeseca = +(otkupUkupnoEur - eurUkupno).toFixed(2);
 
+      const pocetniSaldo = Number(d.pocetni_saldo_eur ?? 219.48);
       const povijest = d.povijest_mjeseci && typeof d.povijest_mjeseci === "object" ? d.povijest_mjeseci : {};
       const m = d.mjesec || "";
 
@@ -835,7 +836,7 @@
           zbrojOstaliMjeseci += Number(stavka?.bilanca_eur ?? 0);
         }
       }
-      const ukupniSaldo = +(zbrojOstaliMjeseci + bilancaMjeseca).toFixed(2);
+      const ukupniSaldo = +(pocetniSaldo + zbrojOstaliMjeseci + bilancaMjeseca).toFixed(2);
 
       return {
         m,
@@ -846,7 +847,7 @@
         jedVt, jedNt, cijenaOtkupa,
         eurVt, eurNt, eurFiks, eurUkupno,
         otkupVtEur, otkupNtEur, otkupUkupnoEur,
-        bilancaMjeseca, ukupniSaldo,
+        bilancaMjeseca, ukupniSaldo, pocetniSaldo,
         povijest
       };
     }
