@@ -32,6 +32,15 @@ FIKS_OPSKRBA_MJ = 0.982
 FIKS_MJERNA_MJ = 1.983
 PDV_STOPA = 0.13
 
+# Limit preuzete energije (P+) po ciklusu (01.10. - 01.03. i 01.03. - 01.10.)
+LIMIT_CIKLU_PREUZETO_KWH = 3000.0
+
+# Početna potrošnja P+ (kWh) za tekući zimski ciklus (10/2026: 495 kWh + 11/2026: 781 kWh);
+# kad krene novi ciklus (01.03.2027. pa nadalje), kreće automatski od 0.0.
+POCETNI_CIKLU_PREUZETO_KWH: dict[str, float] = {
+    "2026-10_2027-03": 1276.0,
+}
+
 
 def _find_download_button(page):
     p_select = page.locator("ng-select").filter(has_text="P+").last
@@ -482,6 +491,64 @@ def read_xlsx_files(folder: str):
     }
 
 
+def _izracunaj_ciklus(ref_date: date, povijest: dict) -> dict:
+    # Zimski ciklus: [10-01, 03-01); Ljetni ciklus: [03-01, 10-01)
+    if (ref_date.month, ref_date.day) >= (10, 1):
+        naziv = "Zimski ciklus"
+        raspon = "01.10. – 01.03."
+        start_d = date(ref_date.year, 10, 1)
+        end_d = date(ref_date.year + 1, 3, 1)
+        ciklus_id = f"{ref_date.year}-10_{ref_date.year + 1}-03"
+    elif (ref_date.month, ref_date.day) < (3, 1):
+        naziv = "Zimski ciklus"
+        raspon = "01.10. – 01.03."
+        start_d = date(ref_date.year - 1, 10, 1)
+        end_d = date(ref_date.year, 3, 1)
+        ciklus_id = f"{ref_date.year - 1}-10_{ref_date.year}-03"
+    else:
+        naziv = "Ljetni ciklus"
+        raspon = "01.03. – 01.10."
+        start_d = date(ref_date.year, 3, 1)
+        end_d = date(ref_date.year, 10, 1)
+        ciklus_id = f"{ref_date.year}-03_{ref_date.year}-10"
+
+    zbroj_mjeseci = 0.0
+    for m_kljuc, stavka in povijest.items():
+        if not isinstance(stavka, dict):
+            continue
+        try:
+            god, mj = map(int, str(m_kljuc).split("-"))
+            prvi_dan_mj = date(god, mj, 1)
+        except Exception:
+            continue
+        if start_d <= prvi_dan_mj < end_d:
+            zbroj_mjeseci += float(stavka.get("preuzeto_kwh", stavka.get("potrosnja_kwh", 0.0)) or 0.0)
+
+    pocetno = float(POCETNI_CIKLU_PREUZETO_KWH.get(ciklus_id, 0.0) or 0.0)
+    preuzeto_ciklus = round(pocetno + zbroj_mjeseci, 3)
+    preostalo = round(max(0.0, LIMIT_CIKLU_PREUZETO_KWH - preuzeto_ciklus), 3)
+    prekoracenje = round(max(0.0, preuzeto_ciklus - LIMIT_CIKLU_PREUZETO_KWH), 3)
+    postotak_stvarni = round((preuzeto_ciklus / LIMIT_CIKLU_PREUZETO_KWH) * 100.0, 1)
+    postotak_bar = round(min(100.0, max(0.0, postotak_stvarni)), 1)
+    preostalo_dana = max(0, (end_d - ref_date).days)
+
+    return {
+        "id": ciklus_id,
+        "naziv": naziv,
+        "raspon": raspon,
+        "od_datum": start_d.isoformat(),
+        "do_datum": end_d.isoformat(),
+        "limit_kwh": LIMIT_CIKLU_PREUZETO_KWH,
+        "preuzeto_kwh": preuzeto_ciklus,
+        "preostalo_kwh": preostalo,
+        "prekoracenje_kwh": prekoracenje,
+        "postotak": postotak_stvarni,
+        "postotak_bar": postotak_bar,
+        "preostalo_dana": preostalo_dana,
+        "prekoraceno": prekoracenje > 0.0,
+    }
+
+
 def _azuriraj_povijest_i_saldo(summary: dict) -> tuple[dict, float]:
     povijest = {}
     if os.path.exists(HISTORY_FILE):
@@ -496,6 +563,8 @@ def _azuriraj_povijest_i_saldo(summary: dict) -> tuple[dict, float]:
     mjesec = summary["mjesec"]
     povijest[mjesec] = {
         "zadnji_datum": summary["zadnji_datum"],
+        "preuzeto_kwh": summary["potrosnja_kwh"],
+        "predano_kwh": summary["proizvodnja_kwh"],
         "bilanca_eur": summary["bilanca_eur"],
         "trosak_eur": summary["ukupni_trosak_sa_pdv_eur"],
         "otkup_eur": summary["otkup_ukupno_eur"],
@@ -523,11 +592,15 @@ def main():
     summary = read_xlsx_files(DOWNLOAD_DIR)
     povijest, ukupni_saldo = _azuriraj_povijest_i_saldo(summary)
 
+    ref_date = date.fromisoformat(summary["zadnji_datum"])
+    ciklus_info = _izracunaj_ciklus(ref_date, povijest)
+
     payload = {
         "omm": omm,
         **summary,
         "pocetni_saldo_eur": POCETNI_SALDO_EUR,
         "ukupni_saldo_eur": ukupni_saldo,
+        "ciklus": ciklus_info,
         "povijest_mjeseci": povijest,
         "azurirano_utc": datetime.now(timezone.utc).isoformat(),
     }
