@@ -701,9 +701,7 @@
     }
 
     function prikaziCiklus(d, povijest) {
-      const c = d.ciklus && typeof d.ciklus === "object"
-        ? d.ciklus
-        : fallbackCiklus(d, povijest);
+      const c = fallbackCiklus(d, povijest);
 
       const pct = Number(c.postotak ?? 0);
       const pctBar = Number(c.postotak_bar ?? Math.min(100, Math.max(0, pct)));
