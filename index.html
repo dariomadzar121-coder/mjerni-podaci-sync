@@ -58,7 +58,7 @@
     }
 
     button:hover { border-color: var(--accent); }
-    button:active { transform: scale(0.98); }
+    button:active { transform: scale(0.97); }
 
     #refresh-btn {
       display: inline-flex;
@@ -68,8 +68,9 @@
 
     .refresh-icon {
       display: inline-block;
-      font-size: 0.95rem;
+      font-size: 1rem;
       line-height: 1;
+      transition: transform 0.2s ease;
     }
 
     @keyframes spinRefresh {
@@ -78,7 +79,7 @@
     }
 
     button.is-refreshing .refresh-icon {
-      animation: spinRefresh 0.7s linear infinite;
+      animation: spinRefresh 0.75s linear infinite;
     }
 
     .toggle-pill {
@@ -179,55 +180,68 @@
     .load-track {
       position: relative;
       width: 100%;
-      height: 15px;
-      background: rgba(15, 23, 42, 0.75);
+      height: 18px;
+      background: rgba(15, 23, 42, 0.8);
       border: 1px solid var(--border);
       border-radius: 999px;
       overflow: hidden;
       margin: 10px 0;
     }
 
+    /* Tekući efekt vode koji stalno teče */
+    @keyframes waterFlow {
+      0% { background-position: 0 0, 0 0; }
+      100% { background-position: 56px 0, 0 0; }
+    }
+
+    @keyframes waterShimmer {
+      0% { transform: translateX(-120%) skewX(-18deg); }
+      100% { transform: translateX(260%) skewX(-18deg); }
+    }
+
+    @keyframes warnPulse {
+      0%, 100% { box-shadow: 0 0 0 rgba(239, 68, 68, 0); }
+      50% { box-shadow: 0 0 14px rgba(239, 68, 68, 0.65); }
+    }
+
     .load-fill {
       position: relative;
       height: 100%;
       width: 0%;
-      background: var(--green);
       border-radius: 999px;
-      transition: width 0.85s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease, box-shadow 0.3s ease;
+      background-color: var(--green);
+      background-image:
+        repeating-linear-gradient(
+          -45deg,
+          rgba(255, 255, 255, 0.20) 0px,
+          rgba(255, 255, 255, 0.20) 10px,
+          rgba(255, 255, 255, 0.03) 10px,
+          rgba(255, 255, 255, 0.03) 20px
+        ),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, 0.14) 100%);
+      background-size: 56px 56px, 100% 100%;
+      animation: waterFlow 1.8s linear infinite;
+      transition: width 1.6s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease;
       overflow: hidden;
-    }
-
-    @keyframes shimmerSweep {
-      0% { transform: translateX(-140%); }
-      100% { transform: translateX(240%); }
     }
 
     .load-fill::after {
       content: "";
       position: absolute;
       inset: 0;
-      width: 55%;
+      width: 45%;
       background: linear-gradient(
         90deg,
         rgba(255, 255, 255, 0) 0%,
-        rgba(255, 255, 255, 0.24) 50%,
+        rgba(255, 255, 255, 0.35) 50%,
         rgba(255, 255, 255, 0) 100%
       );
-      animation: shimmerSweep 2.6s ease-in-out infinite;
+      animation: waterShimmer 2.8s ease-in-out infinite;
       pointer-events: none;
     }
 
-    @keyframes warnPulse {
-      0%, 100% { box-shadow: 0 0 0 rgba(239, 68, 68, 0); }
-      50% { box-shadow: 0 0 12px rgba(239, 68, 68, 0.55); }
-    }
-
     .load-fill.is-over {
-      animation: warnPulse 2s ease-in-out infinite;
-    }
-
-    .load-fill.is-over::after {
-      animation: shimmerSweep 2.6s ease-in-out infinite;
+      animation: waterFlow 1.3s linear infinite, warnPulse 1.8s ease-in-out infinite;
     }
 
     .load-meta {
@@ -463,7 +477,7 @@
       }) + " €";
     }
 
-    function animirajBroj(el, targetVal, formatter, duration = 550) {
+    function animirajBroj(el, targetVal, formatter, duration = 1400) {
       const target = Number(targetVal || 0);
       if (prefersReducedMotion || duration <= 0) {
         brojcanikStanje.set(el, target);
@@ -588,7 +602,7 @@
         pctEl,
         pct,
         v => `${Number(v || 0).toLocaleString("hr-HR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`,
-        600
+        1500
       );
 
       const barEl = document.getElementById("ciklus-bar");
@@ -677,7 +691,7 @@
           animation: prefersReducedMotion
             ? false
             : {
-                duration: 750,
+                duration: 1200,
                 easing: "easeOutQuart"
               },
           scales: {
@@ -773,17 +787,17 @@
           `Bilanca mjeseca (${r.m}) · otkup minus trošak`;
       }
 
-      animirajBroj(document.getElementById("ukupno-eur"), r.eurUkupno, fmtEur, 600);
+      animirajBroj(document.getElementById("ukupno-eur"), r.eurUkupno, fmtEur, 1300);
       document.getElementById("neto-ukupno-sub").textContent =
         `Neto potrošnja: ${fmtKwh(r.netTot)} kWh · VT ${fmtEur(r.eurVt)} + NT ${fmtEur(r.eurNt)} + Fiksno ${fmtEur(r.eurFiks)}`;
 
       const bilEl = document.getElementById("bilanca-mjeseca-eur");
       bilEl.className = "saldo-val " + (r.bilancaMjeseca >= 0 ? "green" : "amber");
-      animirajBroj(bilEl, r.bilancaMjeseca, fmtPredznakEur, 600);
+      animirajBroj(bilEl, r.bilancaMjeseca, fmtPredznakEur, 1300);
 
       const ukEl = document.getElementById("ukupni-saldo-eur");
       ukEl.className = "saldo-val " + (r.ukupniSaldo >= 0 ? "green" : "amber");
-      animirajBroj(ukEl, r.ukupniSaldo, fmtPredznakEur, 650);
+      animirajBroj(ukEl, r.ukupniSaldo, fmtPredznakEur, 1450);
 
       document.getElementById("saldo-detalj").textContent =
         `Početni saldo: ${fmtEur(r.pocetniSaldo)} · Otkup mjeseca: +${fmtEur(r.otkupUkupnoEur)} · Trošak mjeseca: -${fmtEur(r.eurUkupno)}`;
@@ -794,7 +808,7 @@
       if (r.visTot > 0) {
         otkupBox.style.display = "block";
         rowVisak.style.display = "";
-        animirajBroj(document.getElementById("otkup-plus-eur"), r.otkupUkupnoEur, fmtPredznakEur, 600);
+        animirajBroj(document.getElementById("otkup-plus-eur"), r.otkupUkupnoEur, fmtPredznakEur, 1300);
         document.getElementById("otkup-detalj").textContent =
           `Višak predaje: ${fmtKwh(r.visTot)} kWh (VT ${fmtKwh(r.visVt)} kWh · NT ${fmtKwh(r.visNt)} kWh) po ${r.cijenaOtkupa.toFixed(6)} €/kWh · Bilanca mjeseca: ${fmtPredznakEur(r.bilancaMjeseca)}`;
 
@@ -809,7 +823,7 @@
 
       const netoVtEl = document.getElementById("neto-vt");
       if (r.netVt > 0) {
-        animirajBroj(netoVtEl, r.netVt, v => `${fmtKwh(v)} kWh`, 550);
+        animirajBroj(netoVtEl, r.netVt, v => `${fmtKwh(v)} kWh`, 1250);
       } else {
         brojcanikStanje.set(netoVtEl, 0);
         netoVtEl.textContent = `0,000 kWh (višak ${fmtKwh(r.visVt)} kWh)`;
@@ -819,7 +833,7 @@
 
       const netoNtEl = document.getElementById("neto-nt");
       if (r.netNt > 0) {
-        animirajBroj(netoNtEl, r.netNt, v => `${fmtKwh(v)} kWh`, 550);
+        animirajBroj(netoNtEl, r.netNt, v => `${fmtKwh(v)} kWh`, 1250);
       } else {
         brojcanikStanje.set(netoNtEl, 0);
         netoNtEl.textContent = `0,000 kWh (višak ${fmtKwh(r.visNt)} kWh)`;
@@ -854,6 +868,7 @@
       const refreshBtn = document.getElementById("refresh-btn");
       errBox.style.display = "none";
       refreshBtn.classList.add("is-refreshing");
+      const startMs = Date.now();
       try {
         const res = await fetch(`${JSON_URL}?t=${Date.now()}`, { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -865,7 +880,11 @@
         errBox.textContent = "Greška pri učitavanju podaci.json: " + err.message;
         document.getElementById("status-text").textContent = "Nije uspjelo dohvaćanje podataka.";
       } finally {
-        refreshBtn.classList.remove("is-refreshing");
+        const elapsed = Date.now() - startMs;
+        const wait = Math.max(0, 800 - elapsed);
+        setTimeout(() => {
+          refreshBtn.classList.remove("is-refreshing");
+        }, wait);
       }
     }
 
