@@ -13,12 +13,12 @@
   "hep": {
     "omm": "900237175",
     "mjesec": "2026-12",
-    "zadnji_datum": "2026-12-29",
-    "preuzeto_kwh": 740.858,
-    "predano_kwh": 110.198,
+    "zadnji_datum": "2026-12-30",
+    "preuzeto_kwh": 767.769,
+    "predano_kwh": 114.691,
     "visak_kwh": 0.0,
-    "bilanca_eur": -107.47,
-    "ukupni_saldo_eur": 112.01
+    "bilanca_eur": -111.0,
+    "ukupni_saldo_eur": 108.48
   },
-  "updated_at": "2026-12-30T01:18"
+  "updated_at": "2026-12-30T04:07"
 }

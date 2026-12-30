@@ -1,65 +1,65 @@
 {
   "omm": "900237175",
   "mjesec": "2026-12",
-  "zadnji_datum": "2026-12-29",
-  "potrosnja_kwh": 740.858,
-  "potrosnja_vt_kwh": 521.96,
-  "potrosnja_nt_kwh": 218.898,
-  "proizvodnja_kwh": 110.198,
-  "proizvodnja_vt_kwh": 110.198,
+  "zadnji_datum": "2026-12-30",
+  "potrosnja_kwh": 767.769,
+  "potrosnja_vt_kwh": 539.376,
+  "potrosnja_nt_kwh": 228.393,
+  "proizvodnja_kwh": 114.691,
+  "proizvodnja_vt_kwh": 114.691,
   "proizvodnja_nt_kwh": 0.0,
-  "razlika_plus_minus_kwh": 630.66,
-  "neto_kwh": 630.66,
-  "neto_vt_kwh": 411.762,
-  "neto_nt_kwh": 218.898,
+  "razlika_plus_minus_kwh": 653.078,
+  "neto_kwh": 653.078,
+  "neto_vt_kwh": 424.685,
+  "neto_nt_kwh": 228.393,
   "visak_kwh": 0.0,
   "visak_vt_kwh": 0.0,
   "visak_nt_kwh": 0.0,
   "cijena_vt_eur_kwh": 0.199027,
   "cijena_nt_eur_kwh": 0.101266,
   "cijena_otkupa_eur_kwh": 0.077751,
-  "trosak_vt_eur": 81.95,
-  "trosak_nt_eur": 22.17,
+  "trosak_vt_eur": 84.52,
+  "trosak_nt_eur": 23.13,
   "fiksni_trosak_eur": 3.35,
-  "ukupni_trosak_sa_pdv_eur": 107.47,
+  "ukupni_trosak_sa_pdv_eur": 111.0,
   "otkup_vt_eur": 0.0,
   "otkup_nt_eur": 0.0,
   "otkup_ukupno_eur": 0.0,
-  "bilanca_eur": -107.47,
+  "bilanca_eur": -111.0,
   "izvori": [
     {
       "datoteka": "potrosnja_P_plus.xlsx",
       "obis": "LP: A+_T0",
       "tarifa": "NT",
-      "kwh": 218.898,
-      "zapisa": 1120
+      "kwh": 228.393,
+      "zapisa": 1160
     },
     {
       "datoteka": "potrosnja_P_plus.xlsx",
       "obis": "LP: A+_T0",
       "tarifa": "VT",
-      "kwh": 521.96,
-      "zapisa": 1528
+      "kwh": 539.376,
+      "zapisa": 1584
     },
     {
       "datoteka": "proizvodnja_P_minus.xlsx",
       "obis": "LP: A-_T0",
       "tarifa": "VT",
-      "kwh": 110.198,
-      "zapisa": 790
+      "kwh": 114.691,
+      "zapisa": 823
     }
   ],
   "pocetni_saldo_eur": 219.48,
-  "ukupni_saldo_eur": 112.01,
+  "ukupni_saldo_eur": 108.48,
   "povijest_mjeseci": {
     "2026-12": {
-      "zadnji_datum": "2026-12-29",
-      "bilanca_eur": -107.47,
-      "trosak_eur": 107.47,
+      "zadnji_datum": "2026-12-30",
+      "bilanca_eur": -111.0,
+      "trosak_eur": 111.0,
       "otkup_eur": 0.0,
       "visak_kwh": 0.0,
-      "neto_kwh": 630.66
+      "neto_kwh": 653.078
     }
   },
-  "azurirano_utc": "2026-12-30T01:18:18.993126+00:00"
+  "azurirano_utc": "2026-12-30T04:07:28.139034+00:00"
 }
