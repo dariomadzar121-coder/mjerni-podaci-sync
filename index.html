@@ -670,9 +670,10 @@
       const manjakMj = r.bilancaMjeseca < 0 ? Math.abs(r.bilancaMjeseca) : 0;
       const dnevniTempo = manjakMj / danUMjesecu;
 
-      // Dinamični vrh (100%): najveći dosegnuti saldo (ulazni saldo, spremljeni vrh ili trenutačni saldo)
+      // Dinamični vrh (100%): nikad manji od dosadašnjeg vrha (330,52 €), raste čim saldo dosegne novi vrh
+      const BAZNI_VRH_EUR = 330.52;
       const spremljeniVrh = ucitajSpremljeniVrhSalda();
-      const dinamickiVrh = +Math.max(r.ulazniSaldo, spremljeniVrh, r.ukupniSaldoPrikaz, 0).toFixed(2);
+      const dinamickiVrh = +Math.max(BAZNI_VRH_EUR, r.ulazniSaldo, spremljeniVrh, r.ukupniSaldoPrikaz, 0).toFixed(2);
       if (dinamickiVrh > 0) {
         spremiVrhSalda(dinamickiVrh);
       }
