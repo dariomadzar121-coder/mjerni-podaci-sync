@@ -50,7 +50,8 @@
     }
   ],
   "pocetni_saldo_eur": 219.48,
-  "ukupni_saldo_eur": 176.47,
+  "saldo_od_mjeseca": "2026-12",
+  "ukupni_saldo_eur": 108.48,
   "ciklus": {
     "id": "2026-10_2027-03",
     "naziv": "Zimski ciklus",
@@ -289,5 +290,5 @@
       "neto_kwh": 653.078
     }
   },
-  "azurirano_utc": "2026-12-30T20:30:10.527496+00:00"
+  "azurirano_utc": "2026-12-30T20:37:18.816203+00:00"
 }
