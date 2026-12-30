@@ -512,7 +512,9 @@ def _izracunaj_ciklus(ref_date: date, povijest: dict) -> dict:
         end_d = date(ref_date.year, 10, 1)
         ciklus_id = f"{ref_date.year}-04_{ref_date.year}-09"
 
-    zbroj_mjeseci = 0.0
+    pocetno = float(POCETNI_CIKLU_PREUZETO_KWH.get(ciklus_id, 0.0) or 0.0)
+    saldo_ciklusa = pocetno
+
     for m_kljuc, stavka in povijest.items():
         if not isinstance(stavka, dict):
             continue
@@ -522,10 +524,12 @@ def _izracunaj_ciklus(ref_date: date, povijest: dict) -> dict:
         except Exception:
             continue
         if start_d <= prvi_dan_mj < end_d:
-            zbroj_mjeseci += float(stavka.get("preuzeto_kwh", stavka.get("potrosnja_kwh", 0.0)) or 0.0)
+            preuzeto_mj = float(stavka.get("preuzeto_kwh", stavka.get("potrosnja_kwh", 0.0)) or 0.0)
+            predano_mj = float(stavka.get("predano_kwh", stavka.get("proizvodnja_kwh", 0.0)) or 0.0)
+            saldo_ciklusa += (preuzeto_mj - predano_mj)
 
-    pocetno = float(POCETNI_CIKLU_PREUZETO_KWH.get(ciklus_id, 0.0) or 0.0)
-    preuzeto_ciklus = round(pocetno + zbroj_mjeseci, 3)
+    preuzeto_ciklus = round(max(0.0, saldo_ciklusa), 3)
+    visak_ciklusa = round(max(0.0, -saldo_ciklusa), 3)
     preostalo = round(max(0.0, LIMIT_CIKLU_PREUZETO_KWH - preuzeto_ciklus), 3)
     prekoracenje = round(max(0.0, preuzeto_ciklus - LIMIT_CIKLU_PREUZETO_KWH), 3)
     postotak_stvarni = round((preuzeto_ciklus / LIMIT_CIKLU_PREUZETO_KWH) * 100.0, 1)
@@ -540,6 +544,7 @@ def _izracunaj_ciklus(ref_date: date, povijest: dict) -> dict:
         "do_datum": end_d.isoformat(),
         "limit_kwh": LIMIT_CIKLU_PREUZETO_KWH,
         "preuzeto_kwh": preuzeto_ciklus,
+        "visak_ciklusa_kwh": visak_ciklusa,
         "preostalo_kwh": preostalo,
         "prekoracenje_kwh": prekoracenje,
         "postotak": postotak_stvarni,
