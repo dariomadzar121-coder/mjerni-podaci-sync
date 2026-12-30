@@ -264,6 +264,22 @@
       transition: height 0.35s ease;
     }
 
+    .mini-bilance-labels {
+      display: flex;
+      gap: 4px;
+      margin-top: 4px;
+    }
+
+    .mini-bilance-lbl {
+      flex: 1;
+      text-align: center;
+      font-size: 0.62rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     .chart-wrap {
       position: relative;
       height: 220px;
@@ -372,6 +388,7 @@
       </div>
       <div class="card-sub" id="saldo-projekcija">Projekcija: —</div>
       <div class="mini-bilance-wrap" id="saldo-mini-graf"></div>
+      <div class="mini-bilance-labels" id="saldo-mini-oznake"></div>
       <div class="card-sub" id="saldo-mini-opis">Mjesečne bilance kroz povijest (zeleno = višak/plus, crveno = manjak/minus).</div>
     </div>
 
@@ -695,12 +712,16 @@
       }
 
       const miniWrap = document.getElementById("saldo-mini-graf");
+      const miniLabels = document.getElementById("saldo-mini-oznake");
       miniWrap.innerHTML = "";
+      miniLabels.innerHTML = "";
+
       if (entries.length > 0) {
         const maxAbs = Math.max(...entries.map(([, v]) => Math.abs(Number(v?.bilanca_eur ?? 0))), 1);
         for (const [mj, v] of entries) {
           const b = Number(v?.bilanca_eur ?? 0);
           const h = Math.max(4, Math.round((Math.abs(b) / maxAbs) * 44));
+
           const col = document.createElement("div");
           col.className = "mini-bilance-col";
           col.title = `${mj}: ${fmtPredznakEur(b)}`;
@@ -712,6 +733,11 @@
 
           col.appendChild(bar);
           miniWrap.appendChild(col);
+
+          const lbl = document.createElement("div");
+          lbl.className = "mini-bilance-lbl";
+          lbl.textContent = mj.slice(2);
+          miniLabels.appendChild(lbl);
         }
       }
     }
