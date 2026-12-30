@@ -58,11 +58,12 @@
     "od_datum": "2026-10-01",
     "do_datum": "2027-04-01",
     "limit_kwh": 3000.0,
-    "preuzeto_kwh": 2043.769,
-    "preostalo_kwh": 956.231,
+    "preuzeto_kwh": 1929.078,
+    "visak_ciklusa_kwh": 0.0,
+    "preostalo_kwh": 1070.922,
     "prekoracenje_kwh": 0.0,
-    "postotak": 68.1,
-    "postotak_bar": 68.1,
+    "postotak": 64.3,
+    "postotak_bar": 64.3,
     "preostalo_dana": 92,
     "prekoraceno": false
   },
@@ -78,5 +79,5 @@
       "neto_kwh": 653.078
     }
   },
-  "azurirano_utc": "2026-12-30T16:13:13.909442+00:00"
+  "azurirano_utc": "2026-12-30T17:58:50.609081+00:00"
 }
