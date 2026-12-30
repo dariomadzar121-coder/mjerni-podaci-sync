@@ -368,7 +368,7 @@
         <div class="saldo-title">Ukupni saldo</div>
         <div class="saldo-val" id="ukupni-saldo-eur">— €</div>
       </div>
-      <div class="saldo-sub" id="saldo-detalj">Ažurira se automatski svaki dan prema podacima za mjesec.</div>
+      <div class="saldo-sub" id="saldo-detalj">Ažurira se automatski prema podacima za mjesec.</div>
     </div>
 
     <!-- STANJE SALDA, POTROŠENO I DNEVNA POTROŠNJA -->
@@ -389,7 +389,7 @@
       <div class="card-sub" id="saldo-projekcija">Projekcija: —</div>
       <div class="mini-bilance-wrap" id="saldo-mini-graf"></div>
       <div class="mini-bilance-labels" id="saldo-mini-oznake"></div>
-      <div class="card-sub" id="saldo-mini-opis">Mjesečne bilance kroz povijest (zeleno = višak/plus, crveno = manjak/minus).</div>
+      <div class="card-sub" id="saldo-mini-opis">Mjesečne bilance po mjesecima (zeleno = višak/plus, crveno = manjak/minus).</div>
     </div>
 
     <div class="otkup-banner" id="otkup-box">
@@ -419,11 +419,11 @@
     </div>
 
     <div class="card">
-      <div class="card-title">Mjesečni pregled kroz godinu: Preuzeto (P+) i Predano (P-)</div>
+      <div class="card-title">Mjesečni pregled po mjesecima: Preuzeto (P+) i Predano (P-)</div>
       <div class="chart-wrap">
         <canvas id="mjesecniGraf"></canvas>
       </div>
-      <div class="card-sub" id="graf-napomena">Prati mjesečne vrijednosti odsad nadalje (kWh).</div>
+      <div class="card-sub" id="graf-napomena">Prikaz po mjesecima (kWh).</div>
     </div>
 
     <div class="card">
@@ -501,6 +501,12 @@
     let zadnjiPodaci = null;
     let mjesecniChart = null;
     const brojcanikStanje = new WeakMap();
+
+    function samoMjesec(v) {
+      if (!v) return "";
+      const m = String(v).match(/^(\d{4}-\d{2})/);
+      return m ? m[1] : String(v);
+    }
 
     function fmtKwh(v) {
       return Number(v || 0).toLocaleString("hr-HR", {
@@ -680,7 +686,10 @@
       const manjakMj = r.bilancaMjeseca < 0 ? Math.abs(r.bilancaMjeseca) : 0;
       const dnevniTempo = manjakMj / danUMjesecu;
 
-      const entries = Object.entries(r.povijest || {}).sort((a, b) => a[0].localeCompare(b[0]));
+      const entries = Object.entries(r.povijest || {})
+        .map(([kljuc, v]) => [samoMjesec(kljuc), v])
+        .sort((a, b) => a[0].localeCompare(b[0]));
+
       const maxRef = Math.max(r.ulazniSaldo, r.ukupniSaldoPrikaz, 1);
       const pct = Math.max(0, Math.min(100, (r.ukupniSaldoPrikaz / maxRef) * 100));
 
@@ -743,28 +752,30 @@
     }
 
     function prikaziGraf(povijest, d) {
-      const kljucevi = Object.keys(povijest || {}).sort();
+      const kljucevi = Object.keys(povijest || {})
+        .map(k => samoMjesec(k))
+        .sort();
       const labels = kljucevi;
       const preuzetoSeries = kljucevi.map(k => {
         const st = povijest[k] || {};
         if (st.preuzeto_kwh !== undefined) return Number(st.preuzeto_kwh || 0);
         if (st.potrosnja_kwh !== undefined) return Number(st.potrosnja_kwh || 0);
-        if (k === d.mjesec) return Number(d.potrosnja_kwh || 0);
+        if (k === samoMjesec(d.mjesec)) return Number(d.potrosnja_kwh || 0);
         return 0;
       });
       const predanoSeries = kljucevi.map(k => {
         const st = povijest[k] || {};
         if (st.predano_kwh !== undefined) return Number(st.predano_kwh || 0);
         if (st.proizvodnja_kwh !== undefined) return Number(st.proizvodnja_kwh || 0);
-        if (k === d.mjesec) return Number(d.proizvodnja_kwh || 0);
+        if (k === samoMjesec(d.mjesec)) return Number(d.proizvodnja_kwh || 0);
         return 0;
       });
 
       const napomena = document.getElementById("graf-napomena");
       if (kljucevi.length === 0) {
-        napomena.textContent = "Još nema zapisanih mjeseci u povijesti — prikazat će se odsad nadalje.";
+        napomena.textContent = "Još nema zapisanih mjeseci u povijesti.";
       } else {
-        napomena.textContent = `Prikazani mjeseci (${kljucevi.join(", ")}) · Prati se odsad nadalje (kWh).`;
+        napomena.textContent = `Mjeseci: ${kljucevi.join(", ")} (kWh).`;
       }
 
       const ctx = document.getElementById("mjesecniGraf").getContext("2d");
@@ -854,15 +865,13 @@
       const bilancaMjeseca = +(otkupUkupnoEur - eurUkupno).toFixed(2);
 
       const ulazniSaldo = Number(d.pocetni_saldo_eur ?? 219.48);
-      const saldoOdMjeseca = d.saldo_od_mjeseca || SALDO_OD_MJESECA_DEFAULT;
+      const saldoOdMjeseca = samoMjesec(d.saldo_od_mjeseca || SALDO_OD_MJESECA_DEFAULT);
       const povijest = d.povijest_mjeseci && typeof d.povijest_mjeseci === "object" ? d.povijest_mjeseci : {};
-      const m = d.mjesec || "";
+      const m = samoMjesec(d.mjesec || "");
 
-      // Saldo se računa od ulaznog salda i bilanci od SALDO_OD_MJESECA nadalje,
-      // ali se ne spušta ispod 0,00 € (dok ne dođu novi viškovi predaje)
       let kumulativniSaldo = ulazniSaldo;
       const kljuceviOdBaze = Object.keys(povijest)
-        .filter(k => k >= saldoOdMjeseca && k !== m)
+        .filter(k => samoMjesec(k) >= saldoOdMjeseca && samoMjesec(k) !== m)
         .sort();
 
       for (const kljuc of kljuceviOdBaze) {
