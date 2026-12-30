@@ -575,13 +575,15 @@ def _azuriraj_povijest_i_saldo(summary: dict) -> tuple[dict, float]:
     with open(HISTORY_FILE, "w", encoding="utf-8") as f:
         json.dump(povijest, f, ensure_ascii=False, indent=2, sort_keys=True)
 
-    # Bazni saldo (219,48 €) je stanje prije 2026-12; od 2026-12 nadalje svaki mjesec (+ ili -) ide na njega
-    zbroj_od_baze = sum(
-        float(v.get("bilanca_eur", 0.0))
-        for k, v in povijest.items()
-        if str(k) >= SALDO_OD_MJESECA
-    )
-    ukupni_saldo = round(POCETNI_SALDO_EUR + zbroj_od_baze, 2)
+    # Saldo ide od ulaznog stanja (219,48 €) i bilanci od 2026-12 nadalje,
+    # ali se nikad ne spušta ispod 0,00 € (dok ne dođu novi viškovi predaje)
+    kumulativni_saldo = float(POCETNI_SALDO_EUR)
+    for k in sorted(povijest.keys()):
+        if str(k) >= SALDO_OD_MJESECA:
+            b = float(povijest[k].get("bilanca_eur", 0.0))
+            kumulativni_saldo = max(0.0, round(kumulativni_saldo + b, 2))
+
+    ukupni_saldo = round(kumulativni_saldo, 2)
     return povijest, ukupni_saldo
 
 
