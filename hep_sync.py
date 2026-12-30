@@ -25,8 +25,9 @@ UKLJUCI_POPUST_SOLIDARNA = True
 # Otkupna cijena viška predane energije (prema računu 08/2026: 59,79 € / 769 kWh)
 CIJENA_OTKUPA_EUR_KWH = 0.077751
 
-# Bazni saldo u pozadini (stvarna preplata s računa; na ekranu se prikazuje samo "Saldo")
+# Ulazni saldo s kojim se ušlo u SALDO_OD_MJESECA (2026-12)
 POCETNI_SALDO_EUR = 219.48
+SALDO_OD_MJESECA = "2026-12"
 
 FIKS_OPSKRBA_MJ = 0.982
 FIKS_MJERNA_MJ = 1.983
@@ -34,9 +35,6 @@ PDV_STOPA = 0.13
 
 # Limit preuzete energije (P+) po ciklusu (01.10. - 31.03. i 01.04. - 30.09.)
 LIMIT_CIKLU_PREUZETO_KWH = 3000.0
-
-# Početna potrošnja P+ (kWh) po ciklusu; ostaje prazno jer su mjeseci u povijest_salda.json,
-# a kad krene novi ciklus (01.04.2027. pa nadalje), kreće automatski od 0.0.
 POCETNI_CIKLU_PREUZETO_KWH: dict[str, float] = {}
 
 
@@ -490,7 +488,6 @@ def read_xlsx_files(folder: str):
 
 
 def _izracunaj_ciklus(ref_date: date, povijest: dict) -> dict:
-    # Zimski ciklus: [10-01, 04-01) tj. 01.10. - 31.03.; Ljetni ciklus: [04-01, 10-01) tj. 01.04. - 30.09.
     if (ref_date.month, ref_date.day) >= (10, 1):
         naziv = "Zimski ciklus"
         raspon = "01.10. – 31.03."
@@ -578,8 +575,13 @@ def _azuriraj_povijest_i_saldo(summary: dict) -> tuple[dict, float]:
     with open(HISTORY_FILE, "w", encoding="utf-8") as f:
         json.dump(povijest, f, ensure_ascii=False, indent=2, sort_keys=True)
 
-    zbroj_mjeseci = sum(float(v.get("bilanca_eur", 0.0)) for v in povijest.values())
-    ukupni_saldo = round(POCETNI_SALDO_EUR + zbroj_mjeseci, 2)
+    # Bazni saldo (219,48 €) je stanje prije 2026-12; od 2026-12 nadalje svaki mjesec (+ ili -) ide na njega
+    zbroj_od_baze = sum(
+        float(v.get("bilanca_eur", 0.0))
+        for k, v in povijest.items()
+        if str(k) >= SALDO_OD_MJESECA
+    )
+    ukupni_saldo = round(POCETNI_SALDO_EUR + zbroj_od_baze, 2)
     return povijest, ukupni_saldo
 
 
@@ -602,6 +604,7 @@ def main():
         "omm": omm,
         **summary,
         "pocetni_saldo_eur": POCETNI_SALDO_EUR,
+        "saldo_od_mjeseca": SALDO_OD_MJESECA,
         "ukupni_saldo_eur": ukupni_saldo,
         "ciklus": ciklus_info,
         "povijest_mjeseci": povijest,
