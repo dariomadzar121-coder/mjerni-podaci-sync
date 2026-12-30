@@ -1,5 +1,4 @@
-
-   <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="hr">
 <head>
   <meta charset="UTF-8" />
@@ -104,7 +103,7 @@
       letter-spacing: 0.04em;
     }
 
-    .hero-price { font-size: 2.2rem; font-weight: 700; margin: 4px 0; font-variant-numeric: tabular-nums; }
+    .hero-price { font-size: 2.2rem; font-weight: 700; margin: 4px 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
     .hero-sub { color: #e2e8f0; font-size: 0.92rem; }
 
@@ -125,7 +124,7 @@
     }
 
     .saldo-title { font-size: 0.86rem; color: var(--muted); font-weight: 600; }
-    .saldo-val { font-size: 1.65rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .saldo-val { font-size: 1.65rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .saldo-sub { font-size: 0.86rem; color: var(--muted); margin-top: 4px; }
 
     .otkup-banner {
@@ -138,15 +137,8 @@
     }
 
     .otkup-title { font-size: 0.86rem; color: #86efac; font-weight: 600; }
-    .otkup-val { font-size: 1.65rem; font-weight: 700; color: var(--green); margin: 2px 0; font-variant-numeric: tabular-nums; }
+    .otkup-val { font-size: 1.65rem; font-weight: 700; color: var(--green); margin: 2px 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .otkup-sub { font-size: 0.88rem; color: #dcfce7; }
-
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 12px;
-      margin-bottom: 14px;
-    }
 
     .card {
       background: var(--card);
@@ -156,10 +148,7 @@
       margin-bottom: 14px;
     }
 
-    .grid .card { margin-bottom: 0; }
-
     .card-title { font-size: 0.84rem; color: var(--muted); margin-bottom: 6px; }
-    .card-value { font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
     .card-sub { font-size: 0.86rem; color: var(--muted); margin-top: 6px; }
 
     .green { color: var(--green); }
@@ -175,7 +164,7 @@
 
     .ciklus-naziv { font-size: 1rem; font-weight: 700; }
     .ciklus-raspon { font-size: 0.84rem; color: var(--muted); }
-    .ciklus-pct { font-size: 1.35rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .ciklus-pct { font-size: 1.35rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
     .load-track {
       position: relative;
@@ -266,7 +255,7 @@
       overflow-x: auto;
       overflow-y: hidden;
       -webkit-overflow-scrolling: touch;
-      padding-bottom: 4px;
+      padding: 0 8px 4px 8px;
     }
 
     .chart-wrap {
@@ -278,7 +267,7 @@
     table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.9rem; }
     th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
     th { color: var(--muted); font-weight: 600; }
-    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
     .status { font-size: 0.82rem; color: var(--muted); margin-top: 12px; }
 
@@ -314,6 +303,10 @@
         <label class="toggle-pill">
           <input type="checkbox" id="popust-toggle" checked />
           Popust na solidarnu
+        </label>
+        <label class="toggle-pill">
+          <input type="checkbox" id="fiksno-toggle" checked />
+          Fiksna naknada
         </label>
         <button id="refresh-btn" type="button">
           <span class="refresh-icon" aria-hidden="true">↻</span>
@@ -367,13 +360,14 @@
           <div class="ciklus-naziv">Dnevna potrošnja i stanje salda</div>
           <div class="ciklus-raspon" id="saldo-dnevni-tempo">Prosječna dnevna potrošnja: — € / dan</div>
         </div>
+        <div class="ciklus-pct" id="saldo-vrh-pct">0,0%</div>
       </div>
       <div class="load-track">
         <div class="load-fill" id="saldo-bar"></div>
       </div>
       <div class="load-meta">
         <span id="saldo-ima-txt">Ima salda: — €</span>
-        <span id="saldo-potroseno-txt">Potrošeno: — €</span>
+        <span id="saldo-potroseno-txt">Potrošeno od vrha: — €</span>
       </div>
       <div class="card-sub" id="saldo-projekcija">Projekcija: —</div>
     </div>
@@ -382,26 +376,6 @@
       <div class="otkup-title">Otkup viška predane energije u tekućem mjesecu</div>
       <div class="otkup-val" id="otkup-plus-eur">0,00 €</div>
       <div class="otkup-sub" id="otkup-detalj">Nema viška predaje u tekućem mjesecu</div>
-    </div>
-
-    <div class="grid">
-      <div class="card">
-        <div class="card-title">Neto viša tarifa (VT)</div>
-        <div class="card-value" id="neto-vt">— kWh</div>
-        <div class="card-sub" id="vt-detalj">Preuzeto: — · Predano: — · Trošak: — €</div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">Neto niža tarifa (NT)</div>
-        <div class="card-value" id="neto-nt">— kWh</div>
-        <div class="card-sub" id="nt-detalj">Preuzeto: — · Predano: — · Trošak: — €</div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">Fiksne naknade (13% PDV)</div>
-        <div class="card-value" id="fiksno-eur">3,35 €</div>
-        <div class="card-sub">Opskrba + mjerna usluga (mjesečno)</div>
-      </div>
     </div>
 
     <div class="card">
@@ -488,6 +462,7 @@
     const DEFAULT_OTKUP_CIJENA = 0.077751;
     const LIMIT_CIKLU_KWH = 3000;
     const SALDO_OD_MJESECA_DEFAULT = "2026-12";
+    const SALDO_VRH_STORAGE_KEY = "hep_saldo_dinamicni_vrh_eur";
 
     const prefersReducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -522,6 +497,22 @@
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
       }) + " €";
+    }
+
+    function ucitajSpremljeniVrhSalda() {
+      try {
+        const raw = localStorage.getItem(SALDO_VRH_STORAGE_KEY);
+        const val = Number(raw);
+        return Number.isFinite(val) && val > 0 ? val : 0;
+      } catch (_) {
+        return 0;
+      }
+    }
+
+    function spremiVrhSalda(vrh) {
+      try {
+        localStorage.setItem(SALDO_VRH_STORAGE_KEY, String(Number(vrh || 0).toFixed(2)));
+      } catch (_) {}
     }
 
     function animirajBroj(el, targetVal, formatter, duration = 550) {
@@ -679,22 +670,39 @@
       const manjakMj = r.bilancaMjeseca < 0 ? Math.abs(r.bilancaMjeseca) : 0;
       const dnevniTempo = manjakMj / danUMjesecu;
 
-      const maxRef = Math.max(r.ulazniSaldo, r.ukupniSaldoPrikaz, 1);
+      // Dinamični vrh (100%): najveći dosegnuti saldo (ulazni saldo, spremljeni vrh ili trenutačni saldo)
+      const spremljeniVrh = ucitajSpremljeniVrhSalda();
+      const dinamickiVrh = +Math.max(r.ulazniSaldo, spremljeniVrh, r.ukupniSaldoPrikaz, 0).toFixed(2);
+      if (dinamickiVrh > 0) {
+        spremiVrhSalda(dinamickiVrh);
+      }
+
+      const maxRef = Math.max(dinamickiVrh, 1);
       const pct = Math.max(0, Math.min(100, (r.ukupniSaldoPrikaz / maxRef) * 100));
+      const padOdVrha = +Math.max(0, dinamickiVrh - r.ukupniSaldoPrikaz).toFixed(2);
+
+      const vrhPctEl = document.getElementById("saldo-vrh-pct");
+      vrhPctEl.className = "ciklus-pct " + (r.ukupniSaldoPrikaz <= 0 ? "red" : (pct < 25 ? "amber" : "green"));
+      animirajBroj(
+        vrhPctEl,
+        pct,
+        v => `${Number(v || 0).toLocaleString("hr-HR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`,
+        550
+      );
 
       const barEl = document.getElementById("saldo-bar");
       barEl.style.backgroundColor = r.ukupniSaldoPrikaz <= 0 ? "#ef4444" : (pct < 25 ? "#f59e0b" : "#22c55e");
       barEl.style.width = `${pct}%`;
 
       document.getElementById("saldo-dnevni-tempo").textContent =
-        `Prosječna dnevna potrošnja: ${fmtEur(dnevniTempo)} / dan (${danUMjesecu}. dan)`;
+        `Prosječna dnevna potrošnja: ${fmtEur(dnevniTempo)} / dan (${danUMjesecu}. dan) · Vrh: ${fmtEur(dinamickiVrh)}`;
 
       const imaEl = document.getElementById("saldo-ima-txt");
       imaEl.textContent = `Ima salda: ${fmtEur(r.ukupniSaldoPrikaz)}`;
       imaEl.className = r.ukupniSaldoPrikaz > 0 ? "green" : "amber";
 
       document.getElementById("saldo-potroseno-txt").textContent =
-        `Potrošeno: ${fmtEur(r.potrosenoSalda)}`;
+        `Potrošeno od vrha: ${fmtEur(padOdVrha)}`;
 
       const projEl = document.getElementById("saldo-projekcija");
       if (dnevniTempo > 0 && r.ukupniSaldoPrikaz > 0) {
@@ -702,10 +710,10 @@
         projEl.textContent = `Projekcija trajanja salda: još ~${procjenaDana} dana`;
         projEl.className = "amber";
       } else if (r.ukupniSaldoPrikaz <= 0) {
-        projEl.textContent = "Saldo je 0,00 € — čeka nove viškove predaje (otkup) za dopunu.";
+        projEl.textContent = `Saldo je 0,00 € — puni se čim stignu novi viškovi predaje (cilj vrha: ${fmtEur(dinamickiVrh)}).`;
         projEl.className = "amber";
       } else {
-        projEl.textContent = "Nema trošenja salda (višak predaje)";
+        projEl.textContent = `Nema trošenja salda (višak predaje · vrh salda: ${fmtEur(dinamickiVrh)})`;
         projEl.className = "green";
       }
     }
@@ -733,7 +741,7 @@
       const scrollBox = document.getElementById("graf-scroll");
       const wrapBox = document.getElementById("graf-wrap");
       const containerWidth = scrollBox ? scrollBox.clientWidth : 680;
-      const sirinaPoMjesecu = 58;
+      const sirinaPoMjesecu = 62;
       const potrebnaSirina = Math.max(containerWidth, labels.length * sirinaPoMjesecu);
       if (wrapBox) {
         wrapBox.style.width = `${potrebnaSirina}px`;
@@ -766,6 +774,9 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          layout: {
+            padding: { left: 6, right: 6 }
+          },
           animation: prefersReducedMotion
             ? false
             : {
@@ -801,7 +812,7 @@
       }
     }
 
-    function izracunaj(d, saPopustomSolidarna) {
+    function izracunaj(d, saPopustomSolidarna, saFiksnom) {
       const pVt = Number(d.potrosnja_vt_kwh ?? 0);
       const pNt = Number(d.potrosnja_nt_kwh ?? 0);
       const gVt = Number(d.proizvodnja_vt_kwh ?? 0);
@@ -824,7 +835,9 @@
 
       const eurVt = +(netVt * jedVt).toFixed(2);
       const eurNt = +(netNt * jedNt).toFixed(2);
-      const eurFiks = +((TARIFE.fiksOpskrba + TARIFE.fiksMjerna) * (1 + TARIFE.pdv)).toFixed(2);
+      const eurFiks = saFiksnom
+        ? +((TARIFE.fiksOpskrba + TARIFE.fiksMjerna) * (1 + TARIFE.pdv)).toFixed(2)
+        : 0;
       const eurUkupno = +(eurVt + eurNt + eurFiks).toFixed(2);
 
       const cijenaOtkupa = Number(d.cijena_otkupa_eur_kwh ?? DEFAULT_OTKUP_CIJENA);
@@ -871,17 +884,22 @@
 
     function prikaziPodatke(d) {
       const saPopustom = document.getElementById("popust-toggle").checked;
-      const r = izracunaj(d, saPopustom);
+      const saFiksnom = document.getElementById("fiksno-toggle").checked;
+      const r = izracunaj(d, saPopustom, saFiksnom);
 
       prikaziCiklus(d, r.povijest);
       prikaziGraf(r.povijest, d);
       prikaziSaldoDnevno(d, r);
 
+      const fiksLabel = saFiksnom ? " + fiksno" : "";
       if (r.m) {
         document.getElementById("hero-label").textContent =
-          `Procijenjeni trošak (${r.m}, sa 13% PDV-a + fiksno)`;
+          `Procijenjeni trošak (${r.m}, sa 13% PDV-a${fiksLabel})`;
         document.getElementById("saldo-mjesec-label").textContent =
           `Bilanca mjeseca (${r.m}) · otkup minus trošak`;
+      } else {
+        document.getElementById("hero-label").textContent =
+          `Procijenjeni trošak mjeseca (sa 13% PDV-a${fiksLabel})`;
       }
 
       animirajBroj(document.getElementById("ukupno-eur"), r.eurUkupno, fmtEur, 600);
@@ -897,7 +915,7 @@
       animirajBroj(ukEl, r.ukupniSaldoPrikaz, fmtEur, 650);
 
       document.getElementById("saldo-detalj").textContent =
-        `Ima salda: ${fmtEur(r.ukupniSaldoPrikaz)} · Potrošeno: ${fmtEur(r.potrosenoSalda)}`;
+        `Ima salda: ${fmtEur(r.ukupniSaldoPrikaz)} · Potrošeno od početka: ${fmtEur(r.potrosenoSalda)}`;
 
       const otkupBox = document.getElementById("otkup-box");
       const rowVisak = document.getElementById("row-visak");
@@ -922,28 +940,6 @@
         otkupDetEl.textContent =
           `Nema viška predaje u tekućem mjesecu · Otkupna cijena: ${r.cijenaOtkupa.toFixed(6)} €/kWh`;
       }
-
-      const netoVtEl = document.getElementById("neto-vt");
-      if (r.netVt > 0) {
-        animirajBroj(netoVtEl, r.netVt, v => `${fmtKwh(v)} kWh`, 550);
-      } else {
-        brojcanikStanje.set(netoVtEl, 0);
-        netoVtEl.textContent = `0,000 kWh (višak ${fmtKwh(r.visVt)} kWh)`;
-      }
-      document.getElementById("vt-detalj").textContent =
-        `Preuzeto: ${fmtKwh(r.pVt)} · Predano: ${fmtKwh(r.gVt)} · Trošak: ${fmtEur(r.eurVt)}`;
-
-      const netoNtEl = document.getElementById("neto-nt");
-      if (r.netNt > 0) {
-        animirajBroj(netoNtEl, r.netNt, v => `${fmtKwh(v)} kWh`, 550);
-      } else {
-        brojcanikStanje.set(netoNtEl, 0);
-        netoNtEl.textContent = `0,000 kWh (višak ${fmtKwh(r.visNt)} kWh)`;
-      }
-      document.getElementById("nt-detalj").textContent =
-        `Preuzeto: ${fmtKwh(r.pNt)} · Predano: ${fmtKwh(r.gNt)} · Trošak: ${fmtEur(r.eurNt)}`;
-
-      document.getElementById("fiksno-eur").textContent = fmtEur(r.eurFiks);
 
       document.getElementById("t-pplus-vt").textContent = fmtKwh(r.pVt);
       document.getElementById("t-pplus-nt").textContent = fmtKwh(r.pNt);
@@ -987,6 +983,9 @@
 
     document.getElementById("refresh-btn").addEventListener("click", ucitaj);
     document.getElementById("popust-toggle").addEventListener("change", () => {
+      if (zadnjiPodaci) prikaziPodatke(zadnjiPodaci);
+    });
+    document.getElementById("fiksno-toggle").addEventListener("change", () => {
       if (zadnjiPodaci) prikaziPodatke(zadnjiPodaci);
     });
 
