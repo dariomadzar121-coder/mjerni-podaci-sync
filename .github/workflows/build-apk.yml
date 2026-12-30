@@ -112,8 +112,8 @@ jobs:
                   applicationId "hr.hep.mjernipodaci"
                   minSdk 24
                   targetSdk 34
-                  versionCode 4
-                  versionName "1.3"
+                  versionCode 5
+                  versionName "1.4"
               }
 
               buildTypes {
@@ -139,6 +139,7 @@ jobs:
           dependencies {
               implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
               implementation 'androidx.appcompat:appcompat:1.7.0'
+              implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
           }
           EOF
 
@@ -187,15 +188,27 @@ jobs:
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
           import androidx.appcompat.app.AppCompatActivity;
+          import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
           public class MainActivity extends AppCompatActivity {
+              private SwipeRefreshLayout swipeRefresh;
               private WebView webView;
               private static final String APP_URL = "https://dariomadzar121-coder.github.io/mjerni-podaci-sync/";
+
+              private void ucitajStranicu() {
+                  webView.clearCache(true);
+                  webView.loadUrl(APP_URL + "?v=" + System.currentTimeMillis());
+              }
 
               @SuppressLint("SetJavaScriptEnabled")
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
+
+                  swipeRefresh = new SwipeRefreshLayout(this);
+                  swipeRefresh.setColorSchemeColors(0xFF38bdf8, 0xFF22c55e);
+                  swipeRefresh.setProgressBackgroundColorSchemeColor(0xFF1e293b);
+
                   webView = new WebView(this);
                   webView.setBackgroundColor(0xFF0f172a);
 
@@ -204,10 +217,19 @@ jobs:
                   settings.setDomStorageEnabled(true);
                   settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
 
-                  webView.clearCache(true);
-                  webView.setWebViewClient(new WebViewClient());
-                  setContentView(webView);
-                  webView.loadUrl(APP_URL + "?v=" + System.currentTimeMillis());
+                  webView.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public void onPageFinished(WebView view, String url) {
+                          super.onPageFinished(view, url);
+                          swipeRefresh.setRefreshing(false);
+                      }
+                  });
+
+                  swipeRefresh.addView(webView);
+                  setContentView(swipeRefresh);
+
+                  swipeRefresh.setOnRefreshListener(this::ucitajStranicu);
+                  ucitajStranicu();
               }
 
               @Override
