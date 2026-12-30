@@ -112,8 +112,8 @@ jobs:
                   applicationId "hr.hep.mjernipodaci"
                   minSdk 24
                   targetSdk 34
-                  versionCode 2
-                  versionName "1.1"
+                  versionCode 3
+                  versionName "1.2"
               }
 
               buildTypes {
@@ -204,6 +204,7 @@ jobs:
                   settings.setDomStorageEnabled(true);
                   settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
 
+                  webView.clearCache(true);
                   webView.setWebViewClient(new WebViewClient());
                   setContentView(webView);
                   webView.loadUrl(APP_URL);
