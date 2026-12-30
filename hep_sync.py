@@ -32,11 +32,11 @@ FIKS_OPSKRBA_MJ = 0.982
 FIKS_MJERNA_MJ = 1.983
 PDV_STOPA = 0.13
 
-# Limit preuzete energije (P+) po ciklusu (01.10. - 01.03. i 01.03. - 01.10.)
+# Limit preuzete energije (P+) po ciklusu (01.10. - 31.03. i 01.04. - 30.09.)
 LIMIT_CIKLU_PREUZETO_KWH = 3000.0
 
 # Početna potrošnja P+ (kWh) za tekući zimski ciklus (10/2026: 495 kWh + 11/2026: 781 kWh);
-# kad krene novi ciklus (01.03.2027. pa nadalje), kreće automatski od 0.0.
+# kad krene novi ciklus (01.04.2027. pa nadalje), kreće automatski od 0.0.
 POCETNI_CIKLU_PREUZETO_KWH: dict[str, float] = {
     "2026-10_2027-03": 1276.0,
 }
@@ -492,25 +492,25 @@ def read_xlsx_files(folder: str):
 
 
 def _izracunaj_ciklus(ref_date: date, povijest: dict) -> dict:
-    # Zimski ciklus: [10-01, 03-01); Ljetni ciklus: [03-01, 10-01)
+    # Zimski ciklus: [10-01, 04-01) tj. 01.10. - 31.03.; Ljetni ciklus: [04-01, 10-01) tj. 01.04. - 30.09.
     if (ref_date.month, ref_date.day) >= (10, 1):
         naziv = "Zimski ciklus"
-        raspon = "01.10. – 01.03."
+        raspon = "01.10. – 31.03."
         start_d = date(ref_date.year, 10, 1)
-        end_d = date(ref_date.year + 1, 3, 1)
+        end_d = date(ref_date.year + 1, 4, 1)
         ciklus_id = f"{ref_date.year}-10_{ref_date.year + 1}-03"
-    elif (ref_date.month, ref_date.day) < (3, 1):
+    elif (ref_date.month, ref_date.day) < (4, 1):
         naziv = "Zimski ciklus"
-        raspon = "01.10. – 01.03."
+        raspon = "01.10. – 31.03."
         start_d = date(ref_date.year - 1, 10, 1)
-        end_d = date(ref_date.year, 3, 1)
+        end_d = date(ref_date.year, 4, 1)
         ciklus_id = f"{ref_date.year - 1}-10_{ref_date.year}-03"
     else:
         naziv = "Ljetni ciklus"
-        raspon = "01.03. – 01.10."
-        start_d = date(ref_date.year, 3, 1)
+        raspon = "01.04. – 30.09."
+        start_d = date(ref_date.year, 4, 1)
         end_d = date(ref_date.year, 10, 1)
-        ciklus_id = f"{ref_date.year}-03_{ref_date.year}-10"
+        ciklus_id = f"{ref_date.year}-04_{ref_date.year}-09"
 
     zbroj_mjeseci = 0.0
     for m_kljuc, stavka in povijest.items():
