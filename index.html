@@ -1,4 +1,5 @@
-<!DOCTYPE html>
+
+   <!DOCTYPE html>
 <html lang="hr">
 <head>
   <meta charset="UTF-8" />
@@ -133,7 +134,7 @@
       border-radius: 14px;
       padding: 14px 16px;
       margin-bottom: 14px;
-      display: none;
+      display: block;
     }
 
     .otkup-title { font-size: 0.86rem; color: #86efac; font-weight: 600; }
@@ -379,8 +380,8 @@
 
     <div class="otkup-banner" id="otkup-box">
       <div class="otkup-title">Otkup viška predane energije u tekućem mjesecu</div>
-      <div class="otkup-val" id="otkup-plus-eur">+0,00 €</div>
-      <div class="otkup-sub" id="otkup-detalj">Višak predaje: 0,000 kWh</div>
+      <div class="otkup-val" id="otkup-plus-eur">0,00 €</div>
+      <div class="otkup-sub" id="otkup-detalj">Nema viška predaje u tekućem mjesecu</div>
     </div>
 
     <div class="grid">
@@ -900,12 +901,15 @@
 
       const otkupBox = document.getElementById("otkup-box");
       const rowVisak = document.getElementById("row-visak");
+      const otkupValEl = document.getElementById("otkup-plus-eur");
+      const otkupDetEl = document.getElementById("otkup-detalj");
+
+      otkupBox.style.display = "block";
 
       if (r.visTot > 0) {
-        otkupBox.style.display = "block";
         rowVisak.style.display = "";
-        animirajBroj(document.getElementById("otkup-plus-eur"), r.otkupUkupnoEur, fmtPredznakEur, 600);
-        document.getElementById("otkup-detalj").textContent =
+        animirajBroj(otkupValEl, r.otkupUkupnoEur, fmtPredznakEur, 600);
+        otkupDetEl.textContent =
           `Višak predaje: ${fmtKwh(r.visTot)} kWh (VT ${fmtKwh(r.visVt)} kWh · NT ${fmtKwh(r.visNt)} kWh) po ${r.cijenaOtkupa.toFixed(6)} €/kWh · Bilanca mjeseca: ${fmtPredznakEur(r.bilancaMjeseca)}`;
 
         document.getElementById("t-vis-vt").textContent = fmtKwh(r.visVt);
@@ -913,8 +917,10 @@
         document.getElementById("t-vis-tot").textContent = fmtKwh(r.visTot);
         document.getElementById("t-vis-eur").textContent = `+${fmtEur(r.otkupUkupnoEur)}`;
       } else {
-        otkupBox.style.display = "none";
         rowVisak.style.display = "none";
+        animirajBroj(otkupValEl, 0, fmtEur, 450);
+        otkupDetEl.textContent =
+          `Nema viška predaje u tekućem mjesecu · Otkupna cijena: ${r.cijenaOtkupa.toFixed(6)} €/kWh`;
       }
 
       const netoVtEl = document.getElementById("neto-vt");
