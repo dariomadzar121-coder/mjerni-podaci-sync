@@ -54,16 +54,16 @@
   "ciklus": {
     "id": "2026-10_2027-03",
     "naziv": "Zimski ciklus",
-    "raspon": "01.10. – 01.03.",
+    "raspon": "01.10. – 31.03.",
     "od_datum": "2026-10-01",
-    "do_datum": "2027-03-01",
+    "do_datum": "2027-04-01",
     "limit_kwh": 3000.0,
     "preuzeto_kwh": 2043.769,
     "preostalo_kwh": 956.231,
     "prekoracenje_kwh": 0.0,
     "postotak": 68.1,
     "postotak_bar": 68.1,
-    "preostalo_dana": 61,
+    "preostalo_dana": 92,
     "prekoraceno": false
   },
   "povijest_mjeseci": {
@@ -78,5 +78,5 @@
       "neto_kwh": 653.078
     }
   },
-  "azurirano_utc": "2026-12-30T09:16:48.210931+00:00"
+  "azurirano_utc": "2026-12-30T09:25:47.826421+00:00"
 }
