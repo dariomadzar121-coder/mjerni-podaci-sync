@@ -25,9 +25,6 @@ UKLJUCI_POPUST_SOLIDARNA = True
 # Otkupna cijena viška predane energije (prema računu 08/2026: 59,79 € / 769 kWh)
 CIJENA_OTKUPA_EUR_KWH = 0.077751
 
-# Bazni saldo (330,48 € preplata na računu 11/2026 minus 111,00 € račun 11/2026)
-POCETNI_SALDO_EUR = 219.48
-
 FIKS_OPSKRBA_MJ = 0.982
 FIKS_MJERNA_MJ = 1.983
 PDV_STOPA = 0.13
@@ -580,7 +577,7 @@ def _azuriraj_povijest_i_saldo(summary: dict) -> tuple[dict, float]:
         json.dump(povijest, f, ensure_ascii=False, indent=2, sort_keys=True)
 
     zbroj_mjeseci = sum(float(v.get("bilanca_eur", 0.0)) for v in povijest.values())
-    ukupni_saldo = round(POCETNI_SALDO_EUR + zbroj_mjeseci, 2)
+    ukupni_saldo = round(zbroj_mjeseci, 2)
     return povijest, ukupni_saldo
 
 
@@ -602,7 +599,6 @@ def main():
     payload = {
         "omm": omm,
         **summary,
-        "pocetni_saldo_eur": POCETNI_SALDO_EUR,
         "ukupni_saldo_eur": ukupni_saldo,
         "ciklus": ciklus_info,
         "povijest_mjeseci": povijest,
