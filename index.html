@@ -355,22 +355,22 @@
       <div class="saldo-sub" id="saldo-detalj">Ažurira se automatski svaki dan prema podacima za mjesec.</div>
     </div>
 
-    <!-- DNEVNA POTROŠNJA SALDA I LOAD BAR -->
+    <!-- STANJE SALDA, POTROŠENO I DNEVNA POTROŠNJA -->
     <div class="card" id="saldo-dnevno-card">
       <div class="ciklus-header">
         <div>
           <div class="ciklus-naziv">Dnevna potrošnja i stanje salda</div>
           <div class="ciklus-raspon" id="saldo-dnevni-tempo">Prosječna dnevna potrošnja: — € / dan</div>
         </div>
-        <div class="ciklus-pct" id="saldo-bar-pct">0,0%</div>
       </div>
       <div class="load-track">
         <div class="load-fill" id="saldo-bar"></div>
       </div>
       <div class="load-meta">
-        <span id="saldo-dnevni-trosak">Dnevni tempo: — € / dan</span>
-        <span id="saldo-projekcija">Projekcija: —</span>
+        <span id="saldo-ima-txt">Ima salda: — €</span>
+        <span id="saldo-potroseno-txt">Potrošeno: — €</span>
       </div>
+      <div class="card-sub" id="saldo-projekcija">Projekcija: —</div>
       <div class="mini-bilance-wrap" id="saldo-mini-graf"></div>
       <div class="card-sub" id="saldo-mini-opis">Mjesečne bilance kroz povijest (zeleno = višak/plus, crveno = manjak/minus).</div>
     </div>
@@ -664,30 +664,31 @@
       const dnevniTempo = manjakMj / danUMjesecu;
 
       const entries = Object.entries(r.povijest || {}).sort((a, b) => a[0].localeCompare(b[0]));
-      const maxRef = Math.max(r.ulazniSaldo, Math.abs(r.ukupniSaldo), 1);
-      const pct = Math.max(0, Math.min(100, (Math.max(0, r.ukupniSaldo) / maxRef) * 100));
-
-      const pctEl = document.getElementById("saldo-bar-pct");
-      pctEl.textContent = `${pct.toFixed(1).replace(".", ",")}%`;
-      pctEl.className = "ciklus-pct " + (r.ukupniSaldo < 0 ? "red" : (pct < 25 ? "amber" : "green"));
+      const maxRef = Math.max(r.ulazniSaldo, r.ukupniSaldoPrikaz, 1);
+      const pct = Math.max(0, Math.min(100, (r.ukupniSaldoPrikaz / maxRef) * 100));
 
       const barEl = document.getElementById("saldo-bar");
-      barEl.style.backgroundColor = r.ukupniSaldo < 0 ? "#ef4444" : (pct < 25 ? "#f59e0b" : "#22c55e");
+      barEl.style.backgroundColor = r.ukupniSaldoPrikaz <= 0 ? "#ef4444" : (pct < 25 ? "#f59e0b" : "#22c55e");
       barEl.style.width = `${pct}%`;
 
       document.getElementById("saldo-dnevni-tempo").textContent =
-        `Prosječna dnevna potrošnja salda: ${fmtEur(dnevniTempo)} / dan`;
-      document.getElementById("saldo-dnevni-trosak").textContent =
-        `Dnevni tempo (${danUMjesecu}. dan): ${fmtEur(dnevniTempo)} / dan`;
+        `Prosječna dnevna potrošnja: ${fmtEur(dnevniTempo)} / dan (${danUMjesecu}. dan)`;
+
+      const imaEl = document.getElementById("saldo-ima-txt");
+      imaEl.textContent = `Ima salda: ${fmtEur(r.ukupniSaldoPrikaz)}`;
+      imaEl.className = r.ukupniSaldoPrikaz > 0 ? "green" : "amber";
+
+      document.getElementById("saldo-potroseno-txt").textContent =
+        `Potrošeno: ${fmtEur(r.potrosenoSalda)}`;
 
       const projEl = document.getElementById("saldo-projekcija");
-      if (dnevniTempo > 0 && r.ukupniSaldo > 0) {
-        const procjenaDana = Math.floor(r.ukupniSaldo / dnevniTempo);
+      if (dnevniTempo > 0 && r.ukupniSaldoPrikaz > 0) {
+        const procjenaDana = Math.floor(r.ukupniSaldoPrikaz / dnevniTempo);
         projEl.textContent = `Projekcija trajanja salda: još ~${procjenaDana} dana`;
         projEl.className = "amber";
-      } else if (r.ukupniSaldo <= 0) {
-        projEl.textContent = "Saldo je iscrpljen ili u minusu";
-        projEl.className = "red";
+      } else if (r.ukupniSaldoPrikaz <= 0) {
+        projEl.textContent = "Saldo je 0,00 € — čeka nove viškove predaje (otkup) za dopunu.";
+        projEl.className = "amber";
       } else {
         projEl.textContent = "Nema trošenja salda (višak predaje)";
         projEl.className = "green";
@@ -831,13 +832,23 @@
       const povijest = d.povijest_mjeseci && typeof d.povijest_mjeseci === "object" ? d.povijest_mjeseci : {};
       const m = d.mjesec || "";
 
-      let zbrojOdBaze = 0;
-      for (const [kljuc, stavka] of Object.entries(povijest)) {
-        if (kljuc >= saldoOdMjeseca && kljuc !== m) {
-          zbrojOdBaze += Number(stavka?.bilanca_eur ?? 0);
-        }
+      // Saldo se računa od ulaznog salda i bilanci od SALDO_OD_MJESECA nadalje,
+      // ali se ne spušta ispod 0,00 € (dok ne dođu novi viškovi predaje)
+      let kumulativniSaldo = ulazniSaldo;
+      const kljuceviOdBaze = Object.keys(povijest)
+        .filter(k => k >= saldoOdMjeseca && k !== m)
+        .sort();
+
+      for (const kljuc of kljuceviOdBaze) {
+        const b = Number(povijest[kljuc]?.bilanca_eur ?? 0);
+        kumulativniSaldo = Math.max(0, +(kumulativniSaldo + b).toFixed(2));
       }
-      const ukupniSaldo = +(ulazniSaldo + zbrojOdBaze + (m >= saldoOdMjeseca ? bilancaMjeseca : 0)).toFixed(2);
+
+      const ukupniSaldoPrikaz = m >= saldoOdMjeseca
+        ? Math.max(0, +(kumulativniSaldo + bilancaMjeseca).toFixed(2))
+        : Math.max(0, +kumulativniSaldo.toFixed(2));
+
+      const potrosenoSalda = +Math.max(0, ulazniSaldo - ukupniSaldoPrikaz).toFixed(2);
 
       return {
         m,
@@ -848,7 +859,7 @@
         jedVt, jedNt, cijenaOtkupa,
         eurVt, eurNt, eurFiks, eurUkupno,
         otkupVtEur, otkupNtEur, otkupUkupnoEur,
-        bilancaMjeseca, ukupniSaldo, ulazniSaldo,
+        bilancaMjeseca, ukupniSaldoPrikaz, potrosenoSalda, ulazniSaldo,
         povijest
       };
     }
@@ -877,11 +888,11 @@
       animirajBroj(bilEl, r.bilancaMjeseca, fmtPredznakEur, 600);
 
       const ukEl = document.getElementById("ukupni-saldo-eur");
-      ukEl.className = "saldo-val " + (r.ukupniSaldo >= 0 ? "green" : "amber");
-      animirajBroj(ukEl, r.ukupniSaldo, fmtPredznakEur, 650);
+      ukEl.className = "saldo-val " + (r.ukupniSaldoPrikaz > 0 ? "green" : "amber");
+      animirajBroj(ukEl, r.ukupniSaldoPrikaz, fmtEur, 650);
 
       document.getElementById("saldo-detalj").textContent =
-        `U mjesec ušli sa ${fmtEur(r.ulazniSaldo)} · Ovaj mjesec: ${fmtPredznakEur(r.bilancaMjeseca)} · Preostalo: ${fmtPredznakEur(r.ukupniSaldo)}`;
+        `Ima salda: ${fmtEur(r.ukupniSaldoPrikaz)} · Potrošeno: ${fmtEur(r.potrosenoSalda)}`;
 
       const otkupBox = document.getElementById("otkup-box");
       const rowVisak = document.getElementById("row-visak");
