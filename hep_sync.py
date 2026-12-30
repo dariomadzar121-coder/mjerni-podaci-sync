@@ -35,11 +35,9 @@ PDV_STOPA = 0.13
 # Limit preuzete energije (P+) po ciklusu (01.10. - 31.03. i 01.04. - 30.09.)
 LIMIT_CIKLU_PREUZETO_KWH = 3000.0
 
-# Početna potrošnja P+ (kWh) za tekući zimski ciklus (10/2026: 495 kWh + 11/2026: 781 kWh);
-# kad krene novi ciklus (01.04.2027. pa nadalje), kreće automatski od 0.0.
-POCETNI_CIKLU_PREUZETO_KWH: dict[str, float] = {
-    "2026-10_2027-03": 1276.0,
-}
+# Početna potrošnja P+ (kWh) po ciklusu; ostaje prazno jer su mjeseci u povijest_salda.json,
+# a kad krene novi ciklus (01.04.2027. pa nadalje), kreće automatski od 0.0.
+POCETNI_CIKLU_PREUZETO_KWH: dict[str, float] = {}
 
 
 def _find_download_button(page):
