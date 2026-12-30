@@ -239,51 +239,39 @@
       font-variant-numeric: tabular-nums;
     }
 
-    .mini-bilance-wrap {
+    .graf-header {
       display: flex;
-      align-items: flex-end;
-      gap: 4px;
-      height: 54px;
-      margin-top: 12px;
-      padding-top: 8px;
-      border-top: 1px solid var(--border);
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
     }
 
-    .mini-bilance-col {
-      flex: 1;
-      height: 100%;
-      display: flex;
-      align-items: flex-end;
-      justify-content: center;
-      min-width: 0;
+    .graf-header .card-title { margin-bottom: 0; }
+
+    .graf-nav {
+      display: inline-flex;
+      gap: 6px;
     }
 
-    .mini-bilance-bar {
-      width: 80%;
-      border-radius: 3px 3px 0 0;
-      transition: height 0.35s ease;
+    .graf-nav-btn {
+      padding: 4px 10px;
+      font-size: 0.82rem;
+      border-radius: 8px;
+      line-height: 1.2;
     }
 
-    .mini-bilance-labels {
-      display: flex;
-      gap: 4px;
-      margin-top: 4px;
-    }
-
-    .mini-bilance-lbl {
-      flex: 1;
-      text-align: center;
-      font-size: 0.62rem;
-      color: var(--muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+    .chart-scroll {
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 4px;
     }
 
     .chart-wrap {
       position: relative;
-      height: 220px;
-      margin-top: 6px;
+      height: 230px;
+      min-width: 100%;
     }
 
     table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.9rem; }
@@ -368,10 +356,10 @@
         <div class="saldo-title">Ukupni saldo</div>
         <div class="saldo-val" id="ukupni-saldo-eur">— €</div>
       </div>
-      <div class="saldo-sub" id="saldo-detalj">Ažurira se automatski prema podacima za mjesec.</div>
+      <div class="saldo-sub" id="saldo-detalj">Ažurira se automatski svaki dan prema podacima za mjesec.</div>
     </div>
 
-    <!-- STANJE SALDA, POTROŠENO I DNEVNA POTROŠNJA -->
+    <!-- DNEVNA POTROŠNJA, STANJE SALDA I LOAD BAR -->
     <div class="card" id="saldo-dnevno-card">
       <div class="ciklus-header">
         <div>
@@ -387,9 +375,6 @@
         <span id="saldo-potroseno-txt">Potrošeno: — €</span>
       </div>
       <div class="card-sub" id="saldo-projekcija">Projekcija: —</div>
-      <div class="mini-bilance-wrap" id="saldo-mini-graf"></div>
-      <div class="mini-bilance-labels" id="saldo-mini-oznake"></div>
-      <div class="card-sub" id="saldo-mini-opis">Mjesečne bilance po mjesecima (zeleno = višak/plus, crveno = manjak/minus).</div>
     </div>
 
     <div class="otkup-banner" id="otkup-box">
@@ -419,11 +404,18 @@
     </div>
 
     <div class="card">
-      <div class="card-title">Mjesečni pregled po mjesecima: Preuzeto (P+) i Predano (P-)</div>
-      <div class="chart-wrap">
-        <canvas id="mjesecniGraf"></canvas>
+      <div class="graf-header">
+        <div class="card-title">Mjesečni pregled po mjesecima: Preuzeto (P+) i Predano (P-)</div>
+        <div class="graf-nav">
+          <button type="button" class="graf-nav-btn" id="graf-lijevo" title="Pomakni lijevo">←</button>
+          <button type="button" class="graf-nav-btn" id="graf-desno" title="Pomakni desno">→</button>
+        </div>
       </div>
-      <div class="card-sub" id="graf-napomena">Prikaz po mjesecima (kWh).</div>
+      <div class="chart-scroll" id="graf-scroll">
+        <div class="chart-wrap" id="graf-wrap">
+          <canvas id="mjesecniGraf"></canvas>
+        </div>
+      </div>
     </div>
 
     <div class="card">
@@ -686,10 +678,6 @@
       const manjakMj = r.bilancaMjeseca < 0 ? Math.abs(r.bilancaMjeseca) : 0;
       const dnevniTempo = manjakMj / danUMjesecu;
 
-      const entries = Object.entries(r.povijest || {})
-        .map(([kljuc, v]) => [samoMjesec(kljuc), v])
-        .sort((a, b) => a[0].localeCompare(b[0]));
-
       const maxRef = Math.max(r.ulazniSaldo, r.ukupniSaldoPrikaz, 1);
       const pct = Math.max(0, Math.min(100, (r.ukupniSaldoPrikaz / maxRef) * 100));
 
@@ -719,36 +707,6 @@
         projEl.textContent = "Nema trošenja salda (višak predaje)";
         projEl.className = "green";
       }
-
-      const miniWrap = document.getElementById("saldo-mini-graf");
-      const miniLabels = document.getElementById("saldo-mini-oznake");
-      miniWrap.innerHTML = "";
-      miniLabels.innerHTML = "";
-
-      if (entries.length > 0) {
-        const maxAbs = Math.max(...entries.map(([, v]) => Math.abs(Number(v?.bilanca_eur ?? 0))), 1);
-        for (const [mj, v] of entries) {
-          const b = Number(v?.bilanca_eur ?? 0);
-          const h = Math.max(4, Math.round((Math.abs(b) / maxAbs) * 44));
-
-          const col = document.createElement("div");
-          col.className = "mini-bilance-col";
-          col.title = `${mj}: ${fmtPredznakEur(b)}`;
-
-          const bar = document.createElement("div");
-          bar.className = "mini-bilance-bar";
-          bar.style.height = `${h}px`;
-          bar.style.backgroundColor = b >= 0 ? "#22c55e" : "#ef4444";
-
-          col.appendChild(bar);
-          miniWrap.appendChild(col);
-
-          const lbl = document.createElement("div");
-          lbl.className = "mini-bilance-lbl";
-          lbl.textContent = mj.slice(2);
-          miniLabels.appendChild(lbl);
-        }
-      }
     }
 
     function prikaziGraf(povijest, d) {
@@ -771,11 +729,13 @@
         return 0;
       });
 
-      const napomena = document.getElementById("graf-napomena");
-      if (kljucevi.length === 0) {
-        napomena.textContent = "Još nema zapisanih mjeseci u povijesti.";
-      } else {
-        napomena.textContent = `Mjeseci: ${kljucevi.join(", ")} (kWh).`;
+      const scrollBox = document.getElementById("graf-scroll");
+      const wrapBox = document.getElementById("graf-wrap");
+      const containerWidth = scrollBox ? scrollBox.clientWidth : 680;
+      const sirinaPoMjesecu = 58;
+      const potrebnaSirina = Math.max(containerWidth, labels.length * sirinaPoMjesecu);
+      if (wrapBox) {
+        wrapBox.style.width = `${potrebnaSirina}px`;
       }
 
       const ctx = document.getElementById("mjesecniGraf").getContext("2d");
@@ -813,7 +773,12 @@
               },
           scales: {
             x: {
-              ticks: { color: "#cbd5e1" },
+              ticks: {
+                color: "#cbd5e1",
+                autoSkip: false,
+                maxRotation: 0,
+                minRotation: 0
+              },
               grid: { color: "rgba(148, 163, 184, 0.1)" }
             },
             y: {
@@ -829,6 +794,10 @@
           }
         }
       });
+
+      if (scrollBox && potrebnaSirina > containerWidth) {
+        scrollBox.scrollLeft = potrebnaSirina - containerWidth;
+      }
     }
 
     function izracunaj(d, saPopustomSolidarna) {
@@ -1013,6 +982,16 @@
     document.getElementById("refresh-btn").addEventListener("click", ucitaj);
     document.getElementById("popust-toggle").addEventListener("change", () => {
       if (zadnjiPodaci) prikaziPodatke(zadnjiPodaci);
+    });
+
+    document.getElementById("graf-lijevo").addEventListener("click", () => {
+      const box = document.getElementById("graf-scroll");
+      if (box) box.scrollBy({ left: -220, behavior: prefersReducedMotion ? "auto" : "smooth" });
+    });
+
+    document.getElementById("graf-desno").addEventListener("click", () => {
+      const box = document.getElementById("graf-scroll");
+      if (box) box.scrollBy({ left: 220, behavior: prefersReducedMotion ? "auto" : "smooth" });
     });
 
     ucitaj();
