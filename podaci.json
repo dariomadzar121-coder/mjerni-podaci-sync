@@ -51,9 +51,26 @@
   ],
   "pocetni_saldo_eur": 219.48,
   "ukupni_saldo_eur": 108.48,
+  "ciklus": {
+    "id": "2026-10_2027-03",
+    "naziv": "Zimski ciklus",
+    "raspon": "01.10. – 01.03.",
+    "od_datum": "2026-10-01",
+    "do_datum": "2027-03-01",
+    "limit_kwh": 3000.0,
+    "preuzeto_kwh": 2043.769,
+    "preostalo_kwh": 956.231,
+    "prekoracenje_kwh": 0.0,
+    "postotak": 68.1,
+    "postotak_bar": 68.1,
+    "preostalo_dana": 61,
+    "prekoraceno": false
+  },
   "povijest_mjeseci": {
     "2026-12": {
       "zadnji_datum": "2026-12-30",
+      "preuzeto_kwh": 767.769,
+      "predano_kwh": 114.691,
       "bilanca_eur": -111.0,
       "trosak_eur": 111.0,
       "otkup_eur": 0.0,
@@ -61,5 +78,5 @@
       "neto_kwh": 653.078
     }
   },
-  "azurirano_utc": "2026-12-30T07:25:12.184743+00:00"
+  "azurirano_utc": "2026-12-30T09:16:48.210931+00:00"
 }
