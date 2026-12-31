@@ -1,7 +1,7 @@
 {
   "omm": "900237175",
-  "mjesec": "2026-12",
-  "zadnji_datum": "2026-12-31",
+  "mjesec": "2027-01",
+  "zadnji_datum": "2027-01-01",
   "potrosnja_kwh": 788.218,
   "potrosnja_vt_kwh": 552.85,
   "potrosnja_nt_kwh": 235.368,
@@ -10,7 +10,7 @@
   "proizvodnja_nt_kwh": 0.0,
   "razlika_plus_minus_kwh": 668.019,
   "detaljni_podaci": {
-    "zadnji_datum": "2026-12-31",
+    "zadnji_datum": "2027-01-01",
     "kalendar": {
       "2026": {
         "12": {
@@ -1782,6 +1782,67 @@
             "p_minus_ukupno": 0.0
           }
         }
+      },
+      "2027": {
+        "01": {
+          "01": {
+            "datum": "2027-01-01",
+            "p_plus": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "p_minus": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "p_plus_ukupno": 0.0,
+            "p_minus_ukupno": 0.0
+          }
+        }
       }
     }
   },
@@ -1827,7 +1888,7 @@
   ],
   "pocetni_saldo_eur": 219.48,
   "saldo_od_mjeseca": "2026-12",
-  "ukupni_saldo_eur": 106.19,
+  "ukupni_saldo_eur": 0.0,
   "ciklus": {
     "id": "2026-10_2027-03",
     "naziv": "Zimski ciklus",
@@ -1835,228 +1896,238 @@
     "od_datum": "2026-10-01",
     "do_datum": "2027-04-01",
     "limit_kwh": 3000.0,
-    "preuzeto_kwh": 1312.259,
+    "preuzeto_kwh": 1965.337,
     "visak_ciklusa_kwh": 0.0,
-    "preostalo_kwh": 1687.741,
+    "preostalo_kwh": 1034.663,
     "prekoracenje_kwh": 0.0,
-    "postotak": 43.7,
-    "postotak_bar": 43.7,
-    "preostalo_dana": 91,
+    "postotak": 65.5,
+    "postotak_bar": 65.5,
+    "preostalo_dana": 90,
     "prekoraceno": false
   },
   "povijest_mjeseci": {
     "2025-03": {
-      "zadnji_datum": "2025-03-31",
-      "preuzeto_kwh": 450.382,
-      "predano_kwh": 69.555,
       "bilanca_eur": -69.23,
-      "trosak_eur": 69.23,
+      "neto_kwh": 380.827,
       "otkup_eur": 0.0,
+      "predano_kwh": 69.555,
+      "preuzeto_kwh": 450.382,
+      "trosak_eur": 69.23,
       "visak_kwh": 0.0,
-      "neto_kwh": 380.827
+      "zadnji_datum": "2025-03-31"
     },
     "2025-04": {
-      "zadnji_datum": "2025-04-30",
-      "preuzeto_kwh": 256.697,
-      "predano_kwh": 652.362,
       "bilanca_eur": 25.62,
-      "trosak_eur": 11.09,
+      "neto_kwh": 76.44,
       "otkup_eur": 36.71,
+      "predano_kwh": 652.362,
+      "preuzeto_kwh": 256.697,
+      "trosak_eur": 11.09,
       "visak_kwh": 472.105,
-      "neto_kwh": 76.44
+      "zadnji_datum": "2025-04-30"
     },
     "2025-05": {
-      "zadnji_datum": "2025-05-31",
-      "preuzeto_kwh": 295.774,
-      "predano_kwh": 809.594,
       "bilanca_eur": 34.79,
-      "trosak_eur": 11.15,
+      "neto_kwh": 77.036,
       "otkup_eur": 45.94,
+      "predano_kwh": 809.594,
+      "preuzeto_kwh": 295.774,
+      "trosak_eur": 11.15,
       "visak_kwh": 590.856,
-      "neto_kwh": 77.036
+      "zadnji_datum": "2025-05-31"
     },
     "2025-06": {
-      "zadnji_datum": "2025-06-30",
-      "preuzeto_kwh": 295.054,
-      "predano_kwh": 895.632,
       "bilanca_eur": 41.93,
-      "trosak_eur": 9.46,
+      "neto_kwh": 60.383,
       "otkup_eur": 51.39,
+      "predano_kwh": 895.632,
+      "preuzeto_kwh": 295.054,
+      "trosak_eur": 9.46,
       "visak_kwh": 660.961,
-      "neto_kwh": 60.383
+      "zadnji_datum": "2025-06-30"
     },
     "2025-07": {
-      "zadnji_datum": "2025-07-31",
-      "preuzeto_kwh": 381.226,
-      "predano_kwh": 763.348,
       "bilanca_eur": 23.41,
-      "trosak_eur": 16.06,
+      "neto_kwh": 125.505,
       "otkup_eur": 39.47,
+      "predano_kwh": 763.348,
+      "preuzeto_kwh": 381.226,
+      "trosak_eur": 16.06,
       "visak_kwh": 507.627,
-      "neto_kwh": 125.505
+      "zadnji_datum": "2025-07-31"
     },
     "2025-08": {
-      "zadnji_datum": "2025-08-31",
-      "preuzeto_kwh": 342.986,
-      "predano_kwh": 706.622,
       "bilanca_eur": 22.35,
-      "trosak_eur": 14.41,
+      "neto_kwh": 109.218,
       "otkup_eur": 36.76,
+      "predano_kwh": 706.622,
+      "preuzeto_kwh": 342.986,
+      "trosak_eur": 14.41,
       "visak_kwh": 472.854,
-      "neto_kwh": 109.218
+      "zadnji_datum": "2025-08-31"
     },
     "2025-09": {
-      "zadnji_datum": "2025-09-30",
-      "preuzeto_kwh": 239.913,
-      "predano_kwh": 554.732,
       "bilanca_eur": 19.28,
-      "trosak_eur": 11.32,
+      "neto_kwh": 78.729,
       "otkup_eur": 30.6,
+      "predano_kwh": 554.732,
+      "preuzeto_kwh": 239.913,
+      "trosak_eur": 11.32,
       "visak_kwh": 393.548,
-      "neto_kwh": 78.729
+      "zadnji_datum": "2025-09-30"
     },
     "2025-10": {
-      "zadnji_datum": "2025-10-31",
-      "preuzeto_kwh": 594.889,
-      "predano_kwh": 247.605,
       "bilanca_eur": -48.54,
-      "trosak_eur": 48.54,
+      "neto_kwh": 347.284,
       "otkup_eur": 0.0,
+      "predano_kwh": 247.605,
+      "preuzeto_kwh": 594.889,
+      "trosak_eur": 48.54,
       "visak_kwh": 0.0,
-      "neto_kwh": 347.284
+      "zadnji_datum": "2025-10-31"
     },
     "2025-11": {
-      "zadnji_datum": "2025-11-30",
-      "preuzeto_kwh": 539.779,
-      "predano_kwh": 106.748,
       "bilanca_eur": -74.34,
-      "trosak_eur": 74.34,
+      "neto_kwh": 433.031,
       "otkup_eur": 0.0,
+      "predano_kwh": 106.748,
+      "preuzeto_kwh": 539.779,
+      "trosak_eur": 74.34,
       "visak_kwh": 0.0,
-      "neto_kwh": 433.031
+      "zadnji_datum": "2025-11-30"
     },
     "2025-12": {
-      "zadnji_datum": "2025-12-31",
-      "preuzeto_kwh": 498.337,
-      "predano_kwh": 93.011,
       "bilanca_eur": -69.24,
-      "trosak_eur": 69.24,
+      "neto_kwh": 405.326,
       "otkup_eur": 0.0,
+      "predano_kwh": 93.011,
+      "preuzeto_kwh": 498.337,
+      "trosak_eur": 69.24,
       "visak_kwh": 0.0,
-      "neto_kwh": 405.326
+      "zadnji_datum": "2025-12-31"
     },
     "2026-01": {
-      "zadnji_datum": "2026-01-31",
-      "preuzeto_kwh": 451.268,
-      "predano_kwh": 156.156,
       "bilanca_eur": -49.36,
-      "trosak_eur": 49.36,
+      "neto_kwh": 295.112,
       "otkup_eur": 0.0,
+      "predano_kwh": 156.156,
+      "preuzeto_kwh": 451.268,
+      "trosak_eur": 49.36,
       "visak_kwh": 0.0,
-      "neto_kwh": 295.112
+      "zadnji_datum": "2026-01-31"
     },
     "2026-02": {
-      "zadnji_datum": "2026-02-28",
-      "preuzeto_kwh": 349.179,
-      "predano_kwh": 368.859,
       "bilanca_eur": -4.64,
-      "trosak_eur": 15.48,
+      "neto_kwh": 119.792,
       "otkup_eur": 10.84,
+      "predano_kwh": 368.859,
+      "preuzeto_kwh": 349.179,
+      "trosak_eur": 15.48,
       "visak_kwh": 139.472,
-      "neto_kwh": 119.792
+      "zadnji_datum": "2026-02-28"
     },
     "2026-03": {
-      "zadnji_datum": "2026-03-31",
-      "preuzeto_kwh": 477.798,
-      "predano_kwh": 681.126,
       "bilanca_eur": 7.78,
-      "trosak_eur": 23.5,
+      "neto_kwh": 199.025,
       "otkup_eur": 31.28,
+      "predano_kwh": 681.126,
+      "preuzeto_kwh": 477.798,
+      "trosak_eur": 23.5,
       "visak_kwh": 402.353,
-      "neto_kwh": 199.025
+      "zadnji_datum": "2026-03-31"
     },
     "2026-04": {
-      "zadnji_datum": "2026-04-30",
-      "preuzeto_kwh": 464.407,
-      "predano_kwh": 1018.63,
       "bilanca_eur": 34.51,
-      "trosak_eur": 25.89,
+      "neto_kwh": 222.616,
       "otkup_eur": 60.4,
+      "predano_kwh": 1018.63,
+      "preuzeto_kwh": 464.407,
+      "trosak_eur": 25.89,
       "visak_kwh": 776.839,
-      "neto_kwh": 222.616
+      "zadnji_datum": "2026-04-30"
     },
     "2026-05": {
-      "zadnji_datum": "2026-05-31",
-      "preuzeto_kwh": 314.314,
-      "predano_kwh": 1390.859,
       "bilanca_eur": 78.7,
-      "trosak_eur": 10.45,
+      "neto_kwh": 70.08,
       "otkup_eur": 89.15,
+      "predano_kwh": 1390.859,
+      "preuzeto_kwh": 314.314,
+      "trosak_eur": 10.45,
       "visak_kwh": 1146.625,
-      "neto_kwh": 70.08
+      "zadnji_datum": "2026-05-31"
     },
     "2026-06": {
-      "zadnji_datum": "2026-06-30",
-      "preuzeto_kwh": 330.776,
-      "predano_kwh": 1225.059,
       "bilanca_eur": 65.2,
-      "trosak_eur": 7.58,
+      "neto_kwh": 41.818,
       "otkup_eur": 72.78,
+      "predano_kwh": 1225.059,
+      "preuzeto_kwh": 330.776,
+      "trosak_eur": 7.58,
       "visak_kwh": 936.101,
-      "neto_kwh": 41.818
+      "zadnji_datum": "2026-06-30"
     },
     "2026-07": {
-      "zadnji_datum": "2026-07-31",
-      "preuzeto_kwh": 325.158,
-      "predano_kwh": 1273.61,
       "bilanca_eur": 68.91,
-      "trosak_eur": 9.76,
+      "neto_kwh": 63.312,
       "otkup_eur": 78.67,
+      "predano_kwh": 1273.61,
+      "preuzeto_kwh": 325.158,
+      "trosak_eur": 9.76,
       "visak_kwh": 1011.764,
-      "neto_kwh": 63.312
+      "zadnji_datum": "2026-07-31"
     },
     "2026-08": {
-      "zadnji_datum": "2026-08-31",
-      "preuzeto_kwh": 462.344,
-      "predano_kwh": 1111.203,
       "bilanca_eur": 43.64,
-      "trosak_eur": 18.22,
+      "neto_kwh": 146.815,
       "otkup_eur": 61.86,
+      "predano_kwh": 1111.203,
+      "preuzeto_kwh": 462.344,
+      "trosak_eur": 18.22,
       "visak_kwh": 795.674,
-      "neto_kwh": 146.815
+      "zadnji_datum": "2026-08-31"
     },
     "2026-09": {
-      "zadnji_datum": "2026-09-30",
-      "preuzeto_kwh": 374.863,
-      "predano_kwh": 863.489,
       "bilanca_eur": 31.78,
-      "trosak_eur": 15.68,
+      "neto_kwh": 121.798,
       "otkup_eur": 47.46,
+      "predano_kwh": 863.489,
+      "preuzeto_kwh": 374.863,
+      "trosak_eur": 15.68,
       "visak_kwh": 610.424,
-      "neto_kwh": 121.798
+      "zadnji_datum": "2026-09-30"
     },
     "2026-10": {
-      "zadnji_datum": "2026-10-31",
-      "preuzeto_kwh": 495.322,
-      "predano_kwh": 525.278,
       "bilanca_eur": -4.38,
-      "trosak_eur": 17.82,
+      "neto_kwh": 142.895,
       "otkup_eur": 13.44,
+      "predano_kwh": 525.278,
+      "preuzeto_kwh": 495.322,
+      "trosak_eur": 17.82,
       "visak_kwh": 172.851,
-      "neto_kwh": 142.895
+      "zadnji_datum": "2026-10-31"
     },
     "2026-11": {
-      "zadnji_datum": "2026-11-30",
-      "preuzeto_kwh": 781.074,
-      "predano_kwh": 136.834,
       "bilanca_eur": -110.18,
-      "trosak_eur": 110.18,
+      "neto_kwh": 644.24,
       "otkup_eur": 0.0,
+      "predano_kwh": 136.834,
+      "preuzeto_kwh": 781.074,
+      "trosak_eur": 110.18,
       "visak_kwh": 0.0,
-      "neto_kwh": 644.24
+      "zadnji_datum": "2026-11-30"
     },
     "2026-12": {
-      "zadnji_datum": "2026-12-31",
+      "bilanca_eur": -111.0,
+      "neto_kwh": 653.078,
+      "otkup_eur": 0.0,
+      "predano_kwh": 114.691,
+      "preuzeto_kwh": 767.769,
+      "trosak_eur": 111.0,
+      "visak_kwh": 0.0,
+      "zadnji_datum": "2026-12-30"
+    },
+    "2027-01": {
+      "zadnji_datum": "2027-01-01",
       "preuzeto_kwh": 788.218,
       "predano_kwh": 120.199,
       "bilanca_eur": -113.29,
@@ -2066,5 +2137,5 @@
       "neto_kwh": 668.019
     }
   },
-  "azurirano_utc": "2026-12-31T11:11:37.461515+00:00"
+  "azurirano_utc": "2026-12-31T11:27:02.139450+00:00"
 }
