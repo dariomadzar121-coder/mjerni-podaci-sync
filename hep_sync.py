@@ -295,6 +295,8 @@ def _odredi_tarifu(obis: str, dt: datetime | None) -> str:
 
 
 def _izracunaj_trosak(potrosnja_vt: float, potrosnja_nt: float, proizvodnja_vt: float, proizvodnja_nt: float):
+    # Neto preuzeto računa se zasebno po tarifi (VT i NT), bez da višak iz jedne tarife
+    # poništava stvarno preuzetu i potrošenu energiju u drugoj tarifi.
     diff_vt = potrosnja_vt - proizvodnja_vt
     diff_nt = potrosnja_nt - proizvodnja_nt
 
@@ -511,9 +513,15 @@ def _izracunaj_ciklus(ref_date: date, povijest: dict) -> dict:
         except Exception:
             continue
         if start_d <= prvi_dan_mj < end_d:
-            preuzeto_mj = float(stavka.get("preuzeto_kwh", stavka.get("potrosnja_kwh", 0.0)) or 0.0)
-            predano_mj = float(stavka.get("predano_kwh", stavka.get("proizvodnja_kwh", 0.0)) or 0.0)
-            saldo_ciklusa += max(0.0, preuzeto_mj - predano_mj)
+            # Koristimo tarifni neto_kwh (već izračunat kao max(0, VT_pot - VT_pro) + max(0, NT_pot - NT_pro)),
+            # a ako ga stariji zapis nema, padamo na max(0, preuzeto - predano).
+            if "neto_kwh" in stavka and stavka["neto_kwh"] is not None:
+                neto_mj = max(0.0, float(stavka["neto_kwh"]))
+            else:
+                preuzeto_mj = float(stavka.get("preuzeto_kwh", stavka.get("potrosnja_kwh", 0.0)) or 0.0)
+                predano_mj = float(stavka.get("predano_kwh", stavka.get("proizvodnja_kwh", 0.0)) or 0.0)
+                neto_mj = max(0.0, preuzeto_mj - predano_mj)
+            saldo_ciklusa += neto_mj
 
     preuzeto_ciklus = round(max(0.0, saldo_ciklusa), 3)
     visak_ciklusa = round(max(0.0, -saldo_ciklusa), 3)
@@ -562,6 +570,8 @@ def _azuriraj_povijest_i_saldo(summary: dict) -> tuple[dict, float]:
         "otkup_eur": summary["otkup_ukupno_eur"],
         "visak_kwh": summary["visak_kwh"],
         "neto_kwh": summary["neto_kwh"],
+        "neto_vt_kwh": summary["neto_vt_kwh"],
+        "neto_nt_kwh": summary["neto_nt_kwh"],
     }
 
     with open(HISTORY_FILE, "w", encoding="utf-8") as f:
