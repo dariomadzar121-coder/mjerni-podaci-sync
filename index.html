@@ -29,7 +29,7 @@
       line-height: 1.45;
     }
 
-    .app { max-width: 740px; margin: 0 auto; overflow-x: clip; }
+    .app { max-width: 740px; margin: 0 auto; }
 
     .topbar {
       display: flex;
@@ -46,24 +46,18 @@
 
     .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
-    button, select, .toggle-pill {
+    button, .toggle-pill {
       background: var(--card);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 8px 10px;
+      padding: 8px 12px;
       font-size: 0.88rem;
       cursor: pointer;
       transition: border-color 0.2s ease, transform 0.15s ease;
     }
 
-    select {
-      background-color: #0f172a;
-      min-width: 0;
-      width: 100%;
-    }
-
-    button:hover, select:hover { border-color: var(--accent); }
+    button:hover { border-color: var(--accent); }
     button:active { transform: scale(0.98); }
 
     #refresh-btn {
@@ -109,7 +103,7 @@
       letter-spacing: 0.04em;
     }
 
-    .hero-price { font-size: 2.2rem; font-weight: 700; margin: 4px 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .hero-price { font-size: 2.2rem; font-weight: 700; margin: 4px 0; font-variant-numeric: tabular-nums; }
 
     .hero-sub { color: #e2e8f0; font-size: 0.92rem; }
 
@@ -130,7 +124,7 @@
     }
 
     .saldo-title { font-size: 0.86rem; color: var(--muted); font-weight: 600; }
-    .saldo-val { font-size: 1.65rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .saldo-val { font-size: 1.65rem; font-weight: 700; font-variant-numeric: tabular-nums; }
     .saldo-sub { font-size: 0.86rem; color: var(--muted); margin-top: 4px; }
 
     .otkup-banner {
@@ -139,12 +133,19 @@
       border-radius: 14px;
       padding: 14px 16px;
       margin-bottom: 14px;
-      display: block;
+      display: none;
     }
 
     .otkup-title { font-size: 0.86rem; color: #86efac; font-weight: 600; }
-    .otkup-val { font-size: 1.65rem; font-weight: 700; color: var(--green); margin: 2px 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .otkup-val { font-size: 1.65rem; font-weight: 700; color: var(--green); margin: 2px 0; font-variant-numeric: tabular-nums; }
     .otkup-sub { font-size: 0.88rem; color: #dcfce7; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
 
     .card {
       background: var(--card);
@@ -154,20 +155,11 @@
       margin-bottom: 14px;
     }
 
-    .card-title { font-size: 0.84rem; color: var(--muted); margin-bottom: 6px; }
-    .card-sub { font-size: 0.86rem; color: var(--muted); margin-top: 8px; }
+    .grid .card { margin-bottom: 0; }
 
-    .point-readout {
-      margin-top: 8px;
-      padding: 8px 10px;
-      border-radius: 10px;
-      background: rgba(15, 23, 42, 0.72);
-      border: 1px solid var(--border);
-      font-size: 0.86rem;
-      color: var(--text);
-      font-variant-numeric: tabular-nums;
-      display: none;
-    }
+    .card-title { font-size: 0.84rem; color: var(--muted); margin-bottom: 6px; }
+    .card-value { font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .card-sub { font-size: 0.86rem; color: var(--muted); margin-top: 6px; }
 
     .green { color: var(--green); }
     .amber { color: var(--amber); }
@@ -182,7 +174,7 @@
 
     .ciklus-naziv { font-size: 1rem; font-weight: 700; }
     .ciklus-raspon { font-size: 0.84rem; color: var(--muted); }
-    .ciklus-pct { font-size: 1.35rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .ciklus-pct { font-size: 1.35rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
 
     .load-track {
       position: relative;
@@ -234,6 +226,10 @@
       animation: warnPulse 2s ease-in-out infinite;
     }
 
+    .load-fill.is-over::after {
+      animation: shimmerSweep 2.6s ease-in-out infinite;
+    }
+
     .load-meta {
       display: flex;
       flex-wrap: wrap;
@@ -248,44 +244,40 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      margin-bottom: 8px;
-      flex-wrap: wrap;
+      margin-bottom: 6px;
     }
 
-    .graf-header .card-title { margin-bottom: 0; font-size: 0.96rem; color: var(--text); font-weight: 600; }
+    .graf-header .card-title { margin-bottom: 0; }
 
-    .picker-row {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-      margin-bottom: 12px;
-      align-items: center;
+    .graf-nav {
+      display: inline-flex;
+      gap: 6px;
     }
 
-    .picker-col label {
-      display: block;
-      font-size: 0.76rem;
-      color: var(--muted);
-      margin-bottom: 4px;
+    .graf-nav-btn {
+      padding: 4px 10px;
+      font-size: 0.82rem;
+      border-radius: 8px;
+      line-height: 1.2;
+    }
+
+    .chart-scroll {
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 4px;
     }
 
     .chart-wrap {
       position: relative;
-      height: 240px;
+      height: 230px;
       min-width: 100%;
     }
 
-    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.9rem; table-layout: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.9rem; }
     th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
     th { color: var(--muted); font-weight: 600; }
-    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    @media (max-width: 480px) {
-      body { padding: 12px; }
-      .card { padding: 12px; }
-      table { font-size: 0.76rem; }
-      th, td { padding: 6px 3px; }
-      th.num, td.num { font-size: 0.74rem; }
-    }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
     .status { font-size: 0.82rem; color: var(--muted); margin-top: 12px; }
 
@@ -321,10 +313,6 @@
         <label class="toggle-pill">
           <input type="checkbox" id="popust-toggle" checked />
           Popust na solidarnu
-        </label>
-        <label class="toggle-pill">
-          <input type="checkbox" id="fiksno-toggle" checked />
-          Fiksna naknada
         </label>
         <button id="refresh-btn" type="button">
           <span class="refresh-icon" aria-hidden="true">↻</span>
@@ -371,59 +359,67 @@
       <div class="saldo-sub" id="saldo-detalj">Ažurira se automatski svaki dan prema podacima za mjesec.</div>
     </div>
 
+    <!-- DNEVNA POTROŠNJA, STANJE SALDA I LOAD BAR -->
     <div class="card" id="saldo-dnevno-card">
       <div class="ciklus-header">
         <div>
           <div class="ciklus-naziv">Dnevna potrošnja i stanje salda</div>
           <div class="ciklus-raspon" id="saldo-dnevni-tempo">Prosječna dnevna potrošnja: — € / dan</div>
         </div>
-        <div class="ciklus-pct" id="saldo-vrh-pct">0,0%</div>
       </div>
       <div class="load-track">
         <div class="load-fill" id="saldo-bar"></div>
       </div>
       <div class="load-meta">
         <span id="saldo-ima-txt">Ima salda: — €</span>
-        <span id="saldo-potroseno-txt">Potrošeno od vrha: — €</span>
+        <span id="saldo-potroseno-txt">Potrošeno: — €</span>
       </div>
       <div class="card-sub" id="saldo-projekcija">Projekcija: —</div>
     </div>
 
     <div class="otkup-banner" id="otkup-box">
       <div class="otkup-title">Otkup viška predane energije u tekućem mjesecu</div>
-      <div class="otkup-val" id="otkup-plus-eur">0,00 €</div>
-      <div class="otkup-sub" id="otkup-detalj">Nema viška predaje u tekućem mjesecu</div>
+      <div class="otkup-val" id="otkup-plus-eur">+0,00 €</div>
+      <div class="otkup-sub" id="otkup-detalj">Višak predaje: 0,000 kWh</div>
     </div>
 
-    <div class="card" id="detalji-kartica">
-      <div class="graf-header">
-        <div class="card-title" id="detalji-naslov">Pregled potrošnje i proizvodnje</div>
+    <div class="grid">
+      <div class="card">
+        <div class="card-title">Neto viša tarifa (VT)</div>
+        <div class="card-value" id="neto-vt">— kWh</div>
+        <div class="card-sub" id="vt-detalj">Preuzeto: — · Predano: — · Trošak: — €</div>
       </div>
 
-      <div class="picker-row">
-        <div class="picker-col">
-          <label for="sel-godina">Godina</label>
-          <select id="sel-godina" aria-label="Godina"></select>
-        </div>
-        <div class="picker-col">
-          <label for="sel-mjesec">Mjesec</label>
-          <select id="sel-mjesec" aria-label="Mjesec"></select>
-        </div>
-        <div class="picker-col">
-          <label for="sel-dan">Dan</label>
-          <select id="sel-dan" aria-label="Dan"></select>
-        </div>
+      <div class="card">
+        <div class="card-title">Neto niža tarifa (NT)</div>
+        <div class="card-value" id="neto-nt">— kWh</div>
+        <div class="card-sub" id="nt-detalj">Preuzeto: — · Predano: — · Trošak: — €</div>
       </div>
 
-      <div class="chart-wrap">
-        <canvas id="detaljniGraf"></canvas>
+      <div class="card">
+        <div class="card-title">Fiksne naknade (13% PDV)</div>
+        <div class="card-value" id="fiksno-eur">3,35 €</div>
+        <div class="card-sub">Opskrba + mjerna usluga (mjesečno)</div>
       </div>
-      <div class="point-readout" id="detalji-tocno-mjesto"></div>
-      <div class="card-sub" id="detalji-sazetak">Odaberi godinu, mjesec ili dan u padajućem izborniku.</div>
     </div>
 
     <div class="card">
-      <div class="card-title">Detaljan pregled mjeseca (P+ potrošnja, P- proizvodnja, neto, višak i €)</div>
+      <div class="graf-header">
+        <div class="card-title">Mjesečni pregled po mjesecima: Preuzeto (P+) i Predano (P-)</div>
+        <div class="graf-nav">
+          <button type="button" class="graf-nav-btn" id="graf-lijevo" title="Pomakni lijevo">←</button>
+          <button type="button" class="graf-nav-btn" id="graf-desno" title="Pomakni desno">→</button>
+        </div>
+      </div>
+      <div class="chart-scroll" id="graf-scroll">
+        <div class="chart-wrap" id="graf-wrap">
+          <canvas id="mjesecniGraf"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Detaljan pregled (P+ potrošnja, P- proizvodnja, neto, višak i €)</div>
       <table>
         <thead>
           <tr>
@@ -491,27 +487,11 @@
     const DEFAULT_OTKUP_CIJENA = 0.077751;
     const LIMIT_CIKLU_KWH = 3000;
     const SALDO_OD_MJESECA_DEFAULT = "2026-12";
-    const SALDO_VRH_STORAGE_KEY = "hep_saldo_dinamicni_vrh_eur";
-
-    const NAZIVI_MJESECI = {
-      "01": "siječanj",
-      "02": "veljača",
-      "03": "ožujak",
-      "04": "travanj",
-      "05": "svibanj",
-      "06": "lipanj",
-      "07": "srpanj",
-      "08": "kolovoz",
-      "09": "rujan",
-      "10": "listopad",
-      "11": "studeni",
-      "12": "prosinac"
-    };
 
     const prefersReducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     let zadnjiPodaci = null;
-    let detaljniChart = null;
+    let mjesecniChart = null;
     const brojcanikStanje = new WeakMap();
 
     function samoMjesec(v) {
@@ -541,22 +521,6 @@
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
       }) + " €";
-    }
-
-    function ucitajSpremljeniVrhSalda() {
-      try {
-        const raw = localStorage.getItem(SALDO_VRH_STORAGE_KEY);
-        const val = Number(raw);
-        return Number.isFinite(val) && val > 0 ? val : 0;
-      } catch (_) {
-        return 0;
-      }
-    }
-
-    function spremiVrhSalda(vrh) {
-      try {
-        localStorage.setItem(SALDO_VRH_STORAGE_KEY, String(Number(vrh || 0).toFixed(2)));
-      } catch (_) {}
     }
 
     function animirajBroj(el, targetVal, formatter, duration = 550) {
@@ -592,309 +556,6 @@
         }
       }
       el._animFrame = requestAnimationFrame(step);
-    }
-
-    function getKalendar(d) {
-      if (d && d.detaljni_podaci && typeof d.detaljni_podaci.kalendar === "object") {
-        return d.detaljni_podaci.kalendar;
-      }
-      return {};
-    }
-
-    function popuniGodine(d, odabranaGodinaOverride = null) {
-      const kal = getKalendar(d);
-      const selG = document.getElementById("sel-godina");
-      const selM = document.getElementById("sel-mjesec");
-      const selD = document.getElementById("sel-dan");
-
-      const godine = Object.keys(kal).sort();
-      if (!godine.length) {
-        selG.innerHTML = `<option value="">—</option>`;
-        selM.innerHTML = `<option value="">—</option>`;
-        selD.innerHTML = `<option value="">—</option>`;
-        return;
-      }
-
-      let ciljG = odabranaGodinaOverride !== null ? odabranaGodinaOverride : selG.value;
-      if (!ciljG && !godine.includes("")) {
-        const zadnji = d?.zadnji_datum || "";
-        const mZad = zadnji.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-        ciljG = mZad && godine.includes(mZad[1]) ? mZad[1] : godine[godine.length - 1];
-      }
-
-      const validG = godine.includes(ciljG) ? ciljG : godine[godine.length - 1];
-      selG.innerHTML = godine
-        .map(g => `<option value="${g}"${g === validG ? " selected" : ""}>${g}.</option>`)
-        .join("");
-
-      popuniMjesec(d, null);
-    }
-
-    function popuniMjesec(d, odabraniMjesecOverride = null) {
-      const kal = getKalendar(d);
-      const g = document.getElementById("sel-godina").value;
-      const selM = document.getElementById("sel-mjesec");
-
-      if (!g || !kal[g]) {
-        selM.innerHTML = `<option value="">—</option>`;
-        popuniDan(d, null);
-        return;
-      }
-
-      const mjeseci = Object.keys(kal[g]).sort();
-      let ciljM = odabraniMjesecOverride !== null ? odabraniMjesecOverride : selM.value;
-      if (!ciljM) {
-        const zadnji = d?.zadnji_datum || "";
-        const mZad = zadnji.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-        ciljM = mZad && mZad[1] === g && mjeseci.includes(mZad[2]) ? mZad[2] : mjeseci[mjeseci.length - 1];
-      }
-
-      const validM = mjeseci.includes(ciljM) ? ciljM : mjeseci[mjeseci.length - 1];
-      selM.innerHTML =
-        `<option value="">Svi mjeseci (${g}.)</option>` +
-        mjeseci.map(m => {
-          const naziv = NAZIVI_MJESECI[m] ? `${Number(m)}. (${NAZIVI_MJESECI[m]})` : `${Number(m)}.`;
-          return `<option value="${m}"${m === validM ? " selected" : ""}>${naziv}</option>`;
-        }).join("");
-
-      popuniDan(d, null);
-    }
-
-    function popuniDan(d, odabraniDanOverride = null) {
-      const kal = getKalendar(d);
-      const g = document.getElementById("sel-godina").value;
-      const m = document.getElementById("sel-mjesec").value;
-      const selD = document.getElementById("sel-dan");
-
-      if (!g || !m || !kal[g] || !kal[g][m]) {
-        selD.innerHTML = `<option value="">—</option>`;
-        return;
-      }
-
-      const dani = Object.keys(kal[g][m]).sort();
-      let ciljD = odabraniDanOverride !== null ? odabraniDanOverride : selD.value;
-      if (!ciljD) {
-        const zadnji = d?.zadnji_datum || "";
-        const mZad = zadnji.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-        ciljD = mZad && mZad[1] === g && mZad[2] === m && dani.includes(mZad[3]) ? mZad[3] : dani[dani.length - 1];
-      }
-
-      const validD = dani.includes(ciljD) ? ciljD : dani[dani.length - 1];
-      selD.innerHTML =
-        `<option value="">Svi dani (${Number(m)}./${g}.)</option>` +
-        dani.map(dayKey => `<option value="${dayKey}"${dayKey === validD ? " selected" : ""}>${Number(dayKey)}.</option>`).join("");
-    }
-
-    function azurirajOcitanjeTocke(index, labels, pPlusArr, pMinusArr, jeSatniPrikaz) {
-      const readoutEl = document.getElementById("detalji-tocno-mjesto");
-      if (index == null || index < 0 || index >= labels.length) {
-        return;
-      }
-      const oznaka = labels[index];
-      const pp = Number(pPlusArr[index] ?? 0);
-      const pm = Number(pMinusArr[index] ?? 0);
-      const neto = +(pp - pm).toFixed(3);
-      const prefiks = jeSatniPrikaz ? `U ${oznaka}` : `Za ${oznaka}`;
-      readoutEl.style.display = "block";
-      readoutEl.innerHTML =
-        `<strong>${prefiks}:</strong> ` +
-        `Potrošnja (P+): <span style="color:#38bdf8;font-weight:600;">${fmtKwh(pp)} kWh</span> · ` +
-        `Proizvodnja (P-): <span style="color:#22c55e;font-weight:600;">${fmtKwh(pm)} kWh</span> · ` +
-        `Neto: <strong>${fmtKwh(neto)} kWh</strong>`;
-    }
-
-    function prikaziDetaljniGraf(d) {
-      const kal = getKalendar(d);
-      const g = document.getElementById("sel-godina").value;
-      const m = document.getElementById("sel-mjesec").value;
-      const dayKey = document.getElementById("sel-dan").value;
-
-      const naslovEl = document.getElementById("detalji-naslov");
-      const sazetakEl = document.getElementById("detalji-sazetak");
-      const readoutEl = document.getElementById("detalji-tocno-mjesto");
-      readoutEl.style.display = "none";
-      readoutEl.textContent = "";
-
-      let labels = [];
-      let pPlusArr = [];
-      let pMinusArr = [];
-      let jeSatniPrikaz = false;
-
-      if (!g || !kal[g]) {
-        naslovEl.textContent = "Pregled potrošnje i proizvodnje";
-        sazetakEl.textContent = "Nema dostupnih kalendarskih podataka u podaci.json.";
-      } else if (g && m && dayKey && kal[g][m] && kal[g][m][dayKey]) {
-        jeSatniPrikaz = true;
-        const danObj = kal[g][m][dayKey];
-        const datumTekst = `${Number(dayKey)}.${Number(m)}.${g}.`;
-        naslovEl.textContent = `Po satima · ${datumTekst}`;
-
-        const pp24 = Array.isArray(danObj.p_plus) ? danObj.p_plus : Array(24).fill(0);
-        const pm24 = Array.isArray(danObj.p_minus) ? danObj.p_minus : Array(24).fill(0);
-
-        let sumPlus = 0;
-        let sumMinus = 0;
-
-        for (let h = 0; h < 24; h++) {
-          const hh = String(h).padStart(2, "0");
-          const pp = Number(pp24[h] ?? 0);
-          const pm = Number(pm24[h] ?? 0);
-          sumPlus += pp;
-          sumMinus += pm;
-          labels.push(`${hh}h`);
-          pPlusArr.push(pp);
-          pMinusArr.push(pm);
-        }
-
-        sazetakEl.textContent =
-          `Dan ${datumTekst} po satima (klikni ili dotakni graf za točan sat): P+ ${fmtKwh(sumPlus)} kWh · P- ${fmtKwh(sumMinus)} kWh · Neto ${fmtKwh(sumPlus - sumMinus)} kWh`;
-      } else if (g && m && kal[g][m]) {
-        const mjesecObj = kal[g][m];
-        const daniKeys = Object.keys(mjesecObj).sort();
-        const mjNaziv = NAZIVI_MJESECI[m] ? `${Number(m)}. (${NAZIVI_MJESECI[m]})` : `${Number(m)}.`;
-        naslovEl.textContent = `Po danima · ${mjNaziv} ${g}.`;
-
-        let sumPlus = 0;
-        let sumMinus = 0;
-
-        for (const dk of daniKeys) {
-          const st = mjesecObj[dk] || {};
-          const pp = Number(st.p_plus_ukupno ?? 0);
-          const pm = Number(st.p_minus_ukupno ?? 0);
-          sumPlus += pp;
-          sumMinus += pm;
-          labels.push(`${Number(dk)}.${Number(m)}.`);
-          pPlusArr.push(pp);
-          pMinusArr.push(pm);
-        }
-
-        sazetakEl.textContent =
-          `Mjesec ${mjNaziv} ${g}. po danima: P+ ${fmtKwh(sumPlus)} kWh · P- ${fmtKwh(sumMinus)} kWh · Neto ${fmtKwh(sumPlus - sumMinus)} kWh`;
-      } else {
-        const godinaObj = kal[g];
-        const mjeseciKeys = Object.keys(godinaObj).sort();
-        naslovEl.textContent = `Po mjesecima · ${g}.`;
-
-        let sumPlus = 0;
-        let sumMinus = 0;
-
-        for (const mk of mjeseciKeys) {
-          const dMap = godinaObj[mk] || {};
-          let mPlus = 0;
-          let mMinus = 0;
-          for (const dk of Object.keys(dMap)) {
-            mPlus += Number(dMap[dk]?.p_plus_ukupno ?? 0);
-            mMinus += Number(dMap[dk]?.p_minus_ukupno ?? 0);
-          }
-          sumPlus += mPlus;
-          sumMinus += mMinus;
-          labels.push(NAZIVI_MJESECI[mk] ? `${Number(mk)}. ${NAZIVI_MJESECI[mk].slice(0, 3)}` : `${Number(mk)}.`);
-          pPlusArr.push(+mPlus.toFixed(3));
-          pMinusArr.push(+mMinus.toFixed(3));
-        }
-
-        sazetakEl.textContent =
-          `Godina ${g}. po mjesecima: P+ ${fmtKwh(sumPlus)} kWh · P- ${fmtKwh(sumMinus)} kWh · Neto ${fmtKwh(sumPlus - sumMinus)} kWh`;
-      }
-
-      const ctx = document.getElementById("detaljniGraf").getContext("2d");
-      if (detaljniChart) {
-        detaljniChart.destroy();
-      }
-
-      const chartType = jeSatniPrikaz ? "line" : "bar";
-
-      const datasets = jeSatniPrikaz
-        ? [
-            {
-              label: "Potrošnja P+ (kWh)",
-              data: pPlusArr,
-              borderColor: "#38bdf8",
-              backgroundColor: "rgba(56, 189, 248, 0.16)",
-              fill: true,
-              tension: 0.3,
-              borderWidth: 2.5,
-              pointRadius: 3.5,
-              pointHoverRadius: 6
-            },
-            {
-              label: "Proizvodnja P- (kWh)",
-              data: pMinusArr,
-              borderColor: "#22c55e",
-              backgroundColor: "rgba(34, 197, 94, 0.14)",
-              fill: true,
-              tension: 0.3,
-              borderWidth: 2.5,
-              pointRadius: 3.5,
-              pointHoverRadius: 6
-            }
-          ]
-        : [
-            {
-              label: "Potrošnja P+ (kWh)",
-              data: pPlusArr,
-              backgroundColor: "#38bdf8",
-              borderRadius: 5
-            },
-            {
-              label: "Proizvodnja P- (kWh)",
-              data: pMinusArr,
-              backgroundColor: "#22c55e",
-              borderRadius: 5
-            }
-          ];
-
-      detaljniChart = new Chart(ctx, {
-        type: chartType,
-        data: {
-          labels,
-          datasets
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          animation: prefersReducedMotion ? false : { duration: 450 },
-          interaction: {
-            mode: "index",
-            intersect: false
-          },
-          onClick: (_event, elements) => {
-            if (!elements || !elements.length) return;
-            const idx = elements[0].index;
-            azurirajOcitanjeTocke(idx, labels, pPlusArr, pMinusArr, jeSatniPrikaz);
-          },
-          scales: {
-            x: {
-              ticks: {
-                color: "#cbd5e1",
-                maxRotation: 0,
-                autoSkip: true,
-                maxTicksLimit: jeSatniPrikaz ? 8 : 12
-              },
-              grid: { color: "rgba(148, 163, 184, 0.1)" }
-            },
-            y: {
-              beginAtZero: true,
-              ticks: { color: "#cbd5e1" },
-              grid: { color: "rgba(148, 163, 184, 0.12)" }
-            }
-          },
-          plugins: {
-            legend: { labels: { color: "#f8fafc" } },
-            tooltip: {
-              callbacks: {
-                afterBody: (items) => {
-                  if (!items || !items.length) return "";
-                  const idx = items[0].dataIndex;
-                  const pp = Number(pPlusArr[idx] ?? 0);
-                  const pm = Number(pMinusArr[idx] ?? 0);
-                  return `Neto (P+ - P-): ${fmtKwh(pp - pm)} kWh`;
-                }
-              }
-            }
-          }
-        }
-      });
     }
 
     function fallbackCiklus(d, povijest) {
@@ -1017,39 +678,22 @@
       const manjakMj = r.bilancaMjeseca < 0 ? Math.abs(r.bilancaMjeseca) : 0;
       const dnevniTempo = manjakMj / danUMjesecu;
 
-      const BAZNI_VRH_EUR = 330.52;
-      const spremljeniVrh = ucitajSpremljeniVrhSalda();
-      const dinamickiVrh = +Math.max(BAZNI_VRH_EUR, r.ulazniSaldo, spremljeniVrh, r.ukupniSaldoPrikaz, 0).toFixed(2);
-      if (dinamickiVrh > 0) {
-        spremiVrhSalda(dinamickiVrh);
-      }
-
-      const maxRef = Math.max(dinamickiVrh, 1);
+      const maxRef = Math.max(r.ulazniSaldo, r.ukupniSaldoPrikaz, 1);
       const pct = Math.max(0, Math.min(100, (r.ukupniSaldoPrikaz / maxRef) * 100));
-      const padOdVrha = +Math.max(0, dinamickiVrh - r.ukupniSaldoPrikaz).toFixed(2);
-
-      const vrhPctEl = document.getElementById("saldo-vrh-pct");
-      vrhPctEl.className = "ciklus-pct " + (r.ukupniSaldoPrikaz <= 0 ? "red" : (pct < 25 ? "amber" : "green"));
-      animirajBroj(
-        vrhPctEl,
-        pct,
-        v => `${Number(v || 0).toLocaleString("hr-HR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`,
-        550
-      );
 
       const barEl = document.getElementById("saldo-bar");
       barEl.style.backgroundColor = r.ukupniSaldoPrikaz <= 0 ? "#ef4444" : (pct < 25 ? "#f59e0b" : "#22c55e");
       barEl.style.width = `${pct}%`;
 
       document.getElementById("saldo-dnevni-tempo").textContent =
-        `Prosječna dnevna potrošnja: ${fmtEur(dnevniTempo)} / dan (${danUMjesecu}. dan) · Vrh: ${fmtEur(dinamickiVrh)}`;
+        `Prosječna dnevna potrošnja: ${fmtEur(dnevniTempo)} / dan (${danUMjesecu}. dan)`;
 
       const imaEl = document.getElementById("saldo-ima-txt");
       imaEl.textContent = `Ima salda: ${fmtEur(r.ukupniSaldoPrikaz)}`;
       imaEl.className = r.ukupniSaldoPrikaz > 0 ? "green" : "amber";
 
       document.getElementById("saldo-potroseno-txt").textContent =
-        `Potrošeno od vrha: ${fmtEur(padOdVrha)}`;
+        `Potrošeno: ${fmtEur(r.potrosenoSalda)}`;
 
       const projEl = document.getElementById("saldo-projekcija");
       if (dnevniTempo > 0 && r.ukupniSaldoPrikaz > 0) {
@@ -1057,15 +701,106 @@
         projEl.textContent = `Projekcija trajanja salda: još ~${procjenaDana} dana`;
         projEl.className = "amber";
       } else if (r.ukupniSaldoPrikaz <= 0) {
-        projEl.textContent = `Saldo je 0,00 € — puni se čim stignu novi viškovi predaje (cilj vrha: ${fmtEur(dinamickiVrh)}).`;
+        projEl.textContent = "Saldo je 0,00 € — čeka nove viškove predaje (otkup) za dopunu.";
         projEl.className = "amber";
       } else {
-        projEl.textContent = `Nema trošenja salda (višak predaje · vrh salda: ${fmtEur(dinamickiVrh)})`;
+        projEl.textContent = "Nema trošenja salda (višak predaje)";
         projEl.className = "green";
       }
     }
 
-    function izracunaj(d, saPopustomSolidarna, saFiksnom) {
+    function prikaziGraf(povijest, d) {
+      const kljucevi = Object.keys(povijest || {})
+        .map(k => samoMjesec(k))
+        .sort();
+      const labels = kljucevi;
+      const preuzetoSeries = kljucevi.map(k => {
+        const st = povijest[k] || {};
+        if (st.preuzeto_kwh !== undefined) return Number(st.preuzeto_kwh || 0);
+        if (st.potrosnja_kwh !== undefined) return Number(st.potrosnja_kwh || 0);
+        if (k === samoMjesec(d.mjesec)) return Number(d.potrosnja_kwh || 0);
+        return 0;
+      });
+      const predanoSeries = kljucevi.map(k => {
+        const st = povijest[k] || {};
+        if (st.predano_kwh !== undefined) return Number(st.predano_kwh || 0);
+        if (st.proizvodnja_kwh !== undefined) return Number(st.proizvodnja_kwh || 0);
+        if (k === samoMjesec(d.mjesec)) return Number(d.proizvodnja_kwh || 0);
+        return 0;
+      });
+
+      const scrollBox = document.getElementById("graf-scroll");
+      const wrapBox = document.getElementById("graf-wrap");
+      const containerWidth = scrollBox ? scrollBox.clientWidth : 680;
+      const sirinaPoMjesecu = 58;
+      const potrebnaSirina = Math.max(containerWidth, labels.length * sirinaPoMjesecu);
+      if (wrapBox) {
+        wrapBox.style.width = `${potrebnaSirina}px`;
+      }
+
+      const ctx = document.getElementById("mjesecniGraf").getContext("2d");
+      if (mjesecniChart) {
+        mjesecniChart.destroy();
+      }
+
+      mjesecniChart = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "Preuzeto (P+)",
+              data: preuzetoSeries,
+              backgroundColor: "#38bdf8",
+              borderRadius: 6
+            },
+            {
+              label: "Predano (P-)",
+              data: predanoSeries,
+              backgroundColor: "#22c55e",
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: prefersReducedMotion
+            ? false
+            : {
+                duration: 750,
+                easing: "easeOutQuart"
+              },
+          scales: {
+            x: {
+              ticks: {
+                color: "#cbd5e1",
+                autoSkip: false,
+                maxRotation: 0,
+                minRotation: 0
+              },
+              grid: { color: "rgba(148, 163, 184, 0.1)" }
+            },
+            y: {
+              beginAtZero: true,
+              ticks: { color: "#cbd5e1" },
+              grid: { color: "rgba(148, 163, 184, 0.12)" }
+            }
+          },
+          plugins: {
+            legend: {
+              labels: { color: "#f8fafc" }
+            }
+          }
+        }
+      });
+
+      if (scrollBox && potrebnaSirina > containerWidth) {
+        scrollBox.scrollLeft = potrebnaSirina - containerWidth;
+      }
+    }
+
+    function izracunaj(d, saPopustomSolidarna) {
       const pVt = Number(d.potrosnja_vt_kwh ?? 0);
       const pNt = Number(d.potrosnja_nt_kwh ?? 0);
       const gVt = Number(d.proizvodnja_vt_kwh ?? 0);
@@ -1088,9 +823,7 @@
 
       const eurVt = +(netVt * jedVt).toFixed(2);
       const eurNt = +(netNt * jedNt).toFixed(2);
-      const eurFiks = saFiksnom
-        ? +((TARIFE.fiksOpskrba + TARIFE.fiksMjerna) * (1 + TARIFE.pdv)).toFixed(2)
-        : 0;
+      const eurFiks = +((TARIFE.fiksOpskrba + TARIFE.fiksMjerna) * (1 + TARIFE.pdv)).toFixed(2);
       const eurUkupno = +(eurVt + eurNt + eurFiks).toFixed(2);
 
       const cijenaOtkupa = Number(d.cijena_otkupa_eur_kwh ?? DEFAULT_OTKUP_CIJENA);
@@ -1135,27 +868,19 @@
       };
     }
 
-    function prikaziPodatke(d, zadrziIzbornike = true) {
+    function prikaziPodatke(d) {
       const saPopustom = document.getElementById("popust-toggle").checked;
-      const saFiksnom = document.getElementById("fiksno-toggle").checked;
-      const r = izracunaj(d, saPopustom, saFiksnom);
+      const r = izracunaj(d, saPopustom);
 
       prikaziCiklus(d, r.povijest);
-      if (!zadrziIzbornike) {
-        popuniGodine(d, null);
-      }
-      prikaziDetaljniGraf(d);
+      prikaziGraf(r.povijest, d);
       prikaziSaldoDnevno(d, r);
 
-      const fiksLabel = saFiksnom ? " + fiksno" : "";
       if (r.m) {
         document.getElementById("hero-label").textContent =
-          `Procijenjeni trošak (${r.m}, sa 13% PDV-a${fiksLabel})`;
+          `Procijenjeni trošak (${r.m}, sa 13% PDV-a + fiksno)`;
         document.getElementById("saldo-mjesec-label").textContent =
           `Bilanca mjeseca (${r.m}) · otkup minus trošak`;
-      } else {
-        document.getElementById("hero-label").textContent =
-          `Procijenjeni trošak mjeseca (sa 13% PDV-a${fiksLabel})`;
       }
 
       animirajBroj(document.getElementById("ukupno-eur"), r.eurUkupno, fmtEur, 600);
@@ -1171,19 +896,16 @@
       animirajBroj(ukEl, r.ukupniSaldoPrikaz, fmtEur, 650);
 
       document.getElementById("saldo-detalj").textContent =
-        `Ima salda: ${fmtEur(r.ukupniSaldoPrikaz)} · Potrošeno od početka: ${fmtEur(r.potrosenoSalda)}`;
+        `Ima salda: ${fmtEur(r.ukupniSaldoPrikaz)} · Potrošeno: ${fmtEur(r.potrosenoSalda)}`;
 
       const otkupBox = document.getElementById("otkup-box");
       const rowVisak = document.getElementById("row-visak");
-      const otkupValEl = document.getElementById("otkup-plus-eur");
-      const otkupDetEl = document.getElementById("otkup-detalj");
-
-      otkupBox.style.display = "block";
 
       if (r.visTot > 0) {
+        otkupBox.style.display = "block";
         rowVisak.style.display = "";
-        animirajBroj(otkupValEl, r.otkupUkupnoEur, fmtPredznakEur, 600);
-        otkupDetEl.textContent =
+        animirajBroj(document.getElementById("otkup-plus-eur"), r.otkupUkupnoEur, fmtPredznakEur, 600);
+        document.getElementById("otkup-detalj").textContent =
           `Višak predaje: ${fmtKwh(r.visTot)} kWh (VT ${fmtKwh(r.visVt)} kWh · NT ${fmtKwh(r.visNt)} kWh) po ${r.cijenaOtkupa.toFixed(6)} €/kWh · Bilanca mjeseca: ${fmtPredznakEur(r.bilancaMjeseca)}`;
 
         document.getElementById("t-vis-vt").textContent = fmtKwh(r.visVt);
@@ -1191,11 +913,31 @@
         document.getElementById("t-vis-tot").textContent = fmtKwh(r.visTot);
         document.getElementById("t-vis-eur").textContent = `+${fmtEur(r.otkupUkupnoEur)}`;
       } else {
+        otkupBox.style.display = "none";
         rowVisak.style.display = "none";
-        animirajBroj(otkupValEl, 0, fmtEur, 450);
-        otkupDetEl.textContent =
-          `Nema viška predaje u tekućem mjesecu · Otkupna cijena: ${r.cijenaOtkupa.toFixed(6)} €/kWh`;
       }
+
+      const netoVtEl = document.getElementById("neto-vt");
+      if (r.netVt > 0) {
+        animirajBroj(netoVtEl, r.netVt, v => `${fmtKwh(v)} kWh`, 550);
+      } else {
+        brojcanikStanje.set(netoVtEl, 0);
+        netoVtEl.textContent = `0,000 kWh (višak ${fmtKwh(r.visVt)} kWh)`;
+      }
+      document.getElementById("vt-detalj").textContent =
+        `Preuzeto: ${fmtKwh(r.pVt)} · Predano: ${fmtKwh(r.gVt)} · Trošak: ${fmtEur(r.eurVt)}`;
+
+      const netoNtEl = document.getElementById("neto-nt");
+      if (r.netNt > 0) {
+        animirajBroj(netoNtEl, r.netNt, v => `${fmtKwh(v)} kWh`, 550);
+      } else {
+        brojcanikStanje.set(netoNtEl, 0);
+        netoNtEl.textContent = `0,000 kWh (višak ${fmtKwh(r.visNt)} kWh)`;
+      }
+      document.getElementById("nt-detalj").textContent =
+        `Preuzeto: ${fmtKwh(r.pNt)} · Predano: ${fmtKwh(r.gNt)} · Trošak: ${fmtEur(r.eurNt)}`;
+
+      document.getElementById("fiksno-eur").textContent = fmtEur(r.eurFiks);
 
       document.getElementById("t-pplus-vt").textContent = fmtKwh(r.pVt);
       document.getElementById("t-pplus-nt").textContent = fmtKwh(r.pNt);
@@ -1227,7 +969,7 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         zadnjiPodaci = data;
-        prikaziPodatke(data, false);
+        prikaziPodatke(data);
       } catch (err) {
         errBox.style.display = "block";
         errBox.textContent = "Greška pri učitavanju podaci.json: " + err.message;
@@ -1237,29 +979,19 @@
       }
     }
 
-    document.getElementById("sel-godina").addEventListener("change", () => {
-      if (!zadnjiPodaci) return;
-      popuniMjesec(zadnjiPodaci, "");
-      prikaziDetaljniGraf(zadnjiPodaci);
-    });
-
-    document.getElementById("sel-mjesec").addEventListener("change", () => {
-      if (!zadnjiPodaci) return;
-      popuniDan(zadnjiPodaci, "");
-      prikaziDetaljniGraf(zadnjiPodaci);
-    });
-
-    document.getElementById("sel-dan").addEventListener("change", () => {
-      if (!zadnjiPodaci) return;
-      prikaziDetaljniGraf(zadnjiPodaci);
-    });
-
     document.getElementById("refresh-btn").addEventListener("click", ucitaj);
     document.getElementById("popust-toggle").addEventListener("change", () => {
-      if (zadnjiPodaci) prikaziPodatke(zadnjiPodaci, true);
+      if (zadnjiPodaci) prikaziPodatke(zadnjiPodaci);
     });
-    document.getElementById("fiksno-toggle").addEventListener("change", () => {
-      if (zadnjiPodaci) prikaziPodatke(zadnjiPodaci, true);
+
+    document.getElementById("graf-lijevo").addEventListener("click", () => {
+      const box = document.getElementById("graf-scroll");
+      if (box) box.scrollBy({ left: -220, behavior: prefersReducedMotion ? "auto" : "smooth" });
+    });
+
+    document.getElementById("graf-desno").addEventListener("click", () => {
+      const box = document.getElementById("graf-scroll");
+      if (box) box.scrollBy({ left: 220, behavior: prefersReducedMotion ? "auto" : "smooth" });
     });
 
     ucitaj();
