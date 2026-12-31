@@ -360,7 +360,6 @@
       <div class="saldo-sub" id="saldo-detalj">Ažurira se automatski svaki dan prema podacima za mjesec.</div>
     </div>
 
-    <!-- DNEVNA POTROŠNJA, STANJE SALDA I LOAD BAR -->
     <div class="card" id="saldo-dnevno-card">
       <div class="ciklus-header">
         <div>
@@ -383,6 +382,26 @@
       <div class="otkup-title">Otkup viška predane energije u tekućem mjesecu</div>
       <div class="otkup-val" id="otkup-plus-eur">0,00 €</div>
       <div class="otkup-sub" id="otkup-detalj">Nema viška predaje u tekućem mjesecu</div>
+    </div>
+
+    <div class="card">
+      <div class="graf-header">
+        <div class="card-title" id="satni-graf-naslov">Potrošnja po satima (P+)</div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="satniGraf"></canvas>
+      </div>
+      <div class="card-sub" id="satni-graf-sub">Ukupno preuzeto taj dan: — kWh</div>
+    </div>
+
+    <div class="card">
+      <div class="graf-header">
+        <div class="card-title" id="dnevni-graf-naslov">Dnevna potrošnja (P+)</div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="dnevniGraf"></canvas>
+      </div>
+      <div class="card-sub" id="dnevni-graf-sub">Zadnji zabilježeni dan: — kWh</div>
     </div>
 
     <div class="card">
@@ -475,6 +494,8 @@
 
     let zadnjiPodaci = null;
     let mjesecniChart = null;
+    let satniChart = null;
+    let dnevniChart = null;
     const brojcanikStanje = new WeakMap();
 
     function samoMjesec(v) {
@@ -677,7 +698,6 @@
       const manjakMj = r.bilancaMjeseca < 0 ? Math.abs(r.bilancaMjeseca) : 0;
       const dnevniTempo = manjakMj / danUMjesecu;
 
-      // Dinamični vrh (100%): nikad manji od dosadašnjeg vrha (330,52 €), raste čim saldo dosegne novi vrh
       const BAZNI_VRH_EUR = 330.52;
       const spremljeniVrh = ucitajSpremljeniVrhSalda();
       const dinamickiVrh = +Math.max(BAZNI_VRH_EUR, r.ulazniSaldo, spremljeniVrh, r.ukupniSaldoPrikaz, 0).toFixed(2);
@@ -724,6 +744,114 @@
         projEl.textContent = `Nema trošenja salda (višak predaje · vrh salda: ${fmtEur(dinamickiVrh)})`;
         projEl.className = "green";
       }
+    }
+
+    function prikaziSatniGraf(d) {
+      const satni = d.satni_podaci && typeof d.satni_podaci === "object" ? d.satni_podaci : {};
+      const sati = Array.isArray(satni.sati) ? satni.sati : [];
+      const labels = sati.length ? sati.map(s => s.label) : Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}h`);
+      const values = sati.length ? sati.map(s => Number(s.value || 0)) : Array(24).fill(0);
+      const tooltips = sati.map(s => s.tooltip || `${s.label}: ${fmtKwh(s.value)} kWh`);
+
+      document.getElementById("satni-graf-naslov").textContent =
+        satni.naslov || `${d.zadnji_datum || ""}: Potrošnja po satima (P+)`;
+      document.getElementById("satni-graf-sub").textContent =
+        `Ukupno preuzeto taj dan: ${fmtKwh(satni.ukupno_kwh ?? values.reduce((a, b) => a + b, 0))} kWh`;
+
+      const ctx = document.getElementById("satniGraf").getContext("2d");
+      if (satniChart) {
+        satniChart.destroy();
+      }
+
+      satniChart = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            label: "Preuzeto P+ (kWh)",
+            data: values,
+            backgroundColor: "#38bdf8",
+            borderRadius: 5
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: prefersReducedMotion ? false : { duration: 600 },
+          scales: {
+            x: {
+              ticks: { color: "#cbd5e1", maxRotation: 0, autoSkip: true, maxTicksLimit: 12 },
+              grid: { color: "rgba(148, 163, 184, 0.1)" }
+            },
+            y: {
+              beginAtZero: true,
+              ticks: { color: "#cbd5e1" },
+              grid: { color: "rgba(148, 163, 184, 0.12)" }
+            }
+          },
+          plugins: {
+            legend: { labels: { color: "#f8fafc" } },
+            tooltip: {
+              callbacks: {
+                label: (ctxItem) => tooltips[ctxItem.dataIndex] || `${fmtKwh(ctxItem.raw)} kWh`
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function prikaziDnevniGraf(d) {
+      const dnevni = d.dnevni_podaci && typeof d.dnevni_podaci === "object" ? d.dnevni_podaci : {};
+      const dani = Array.isArray(dnevni.dani) ? dnevni.dani : [];
+      const labels = dani.map(x => x.label);
+      const values = dani.map(x => Number(x.value || 0));
+
+      document.getElementById("dnevni-graf-naslov").textContent =
+        dnevni.naslov || `Dnevna potrošnja (P+) — ${d.mjesec || ""}`;
+      const zadnjaVrijednost = values.length ? values[values.length - 1] : 0;
+      document.getElementById("dnevni-graf-sub").textContent =
+        `Zadnji zabilježeni dan (${d.zadnji_datum || "—"}): ${fmtKwh(zadnjaVrijednost)} kWh`;
+
+      const ctx = document.getElementById("dnevniGraf").getContext("2d");
+      if (dnevniChart) {
+        dnevniChart.destroy();
+      }
+
+      dnevniChart = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [{
+            label: "Dnevno preuzeto P+ (kWh)",
+            data: values,
+            borderColor: "#22c55e",
+            backgroundColor: "rgba(34, 197, 94, 0.16)",
+            fill: true,
+            tension: 0.25,
+            pointRadius: 2.5
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: prefersReducedMotion ? false : { duration: 600 },
+          scales: {
+            x: {
+              ticks: { color: "#cbd5e1", maxRotation: 0, autoSkip: true, maxTicksLimit: 10 },
+              grid: { color: "rgba(148, 163, 184, 0.1)" }
+            },
+            y: {
+              beginAtZero: true,
+              ticks: { color: "#cbd5e1" },
+              grid: { color: "rgba(148, 163, 184, 0.12)" }
+            }
+          },
+          plugins: {
+            legend: { labels: { color: "#f8fafc" } }
+          }
+        }
+      });
     }
 
     function prikaziGraf(povijest, d) {
@@ -896,6 +1024,8 @@
       const r = izracunaj(d, saPopustom, saFiksnom);
 
       prikaziCiklus(d, r.povijest);
+      prikaziSatniGraf(d);
+      prikaziDnevniGraf(d);
       prikaziGraf(r.povijest, d);
       prikaziSaldoDnevno(d, r);
 
