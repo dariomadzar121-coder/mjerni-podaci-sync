@@ -352,35 +352,34 @@ def _izracunaj_trosak(potrosnja_vt: float, potrosnja_nt: float, proizvodnja_vt: 
     }
 
 
-def _izgradi_satni_i_dnevni_niz(
+def _izgradi_detaljne_serije(
     potrosnja_po_datumu_satu: dict[date, list[float]],
+    predano_po_datumu_satu: dict[date, list[float]],
     zadnji_datum: date,
 ):
-    sati_vals = potrosnja_po_datumu_satu.get(zadnji_datum, [0.0] * 24)
-    satni_stavke = []
-    for h in range(24):
-        v = round(sati_vals[h], 3)
-        v_str = f"{v:.3f}".replace(".", ",")
-        satni_stavke.append({
-            "label": f"{h:02d}h",
-            "period": f"{h:02d}:00 – {h:02d}:59",
-            "value": v,
-            "tooltip": f"{h:02d}:00 – {h:02d}:59: {v_str} kWh",
-        })
+    kalendar: dict[str, dict[str, dict[str, dict]]] = {}
+    svi_datumi = sorted(set(potrosnja_po_datumu_satu.keys()) | set(predano_po_datumu_satu.keys()))
 
-    ciljni_mj = (zadnji_datum.year, zadnji_datum.month)
-    dnevni_stavke = []
-    for d_key in sorted(potrosnja_po_datumu_satu.keys()):
-        if (d_key.year, d_key.month) == ciljni_mj:
-            d_sum = round(sum(potrosnja_po_datumu_satu[d_key]), 3)
-            dnevni_stavke.append({
-                "datum": d_key.isoformat(),
-                "label": f"{d_key.day:02d}.{d_key.month:02d}.",
-                "value": d_sum,
-            })
+    for d_key in svi_datumi:
+        g_str = f"{d_key.year:04d}"
+        m_str = f"{d_key.month:02d}"
+        d_str = f"{d_key.day:02d}"
 
-    zadnja_dnevna = round(sum(sati_vals), 3)
-    return satni_stavke, dnevni_stavke, zadnja_dnevna
+        p_plus_24 = [round(v, 3) for v in potrosnja_po_datumu_satu.get(d_key, [0.0] * 24)]
+        p_minus_24 = [round(v, 3) for v in predano_po_datumu_satu.get(d_key, [0.0] * 24)]
+
+        kalendar.setdefault(g_str, {}).setdefault(m_str, {})[d_str] = {
+            "datum": d_key.isoformat(),
+            "p_plus": p_plus_24,
+            "p_minus": p_minus_24,
+            "p_plus_ukupno": round(sum(p_plus_24), 3),
+            "p_minus_ukupno": round(sum(p_minus_24), 3),
+        }
+
+    return {
+        "zadnji_datum": zadnji_datum.isoformat(),
+        "kalendar": kalendar,
+    }
 
 
 def read_xlsx_files(folder: str):
@@ -393,6 +392,7 @@ def read_xlsx_files(folder: str):
     unrecognized_logged = 0
     zadnji_datum: date | None = None
     potrosnja_po_datumu_satu: dict[date, list[float]] = {}
+    predano_po_datumu_satu: dict[date, list[float]] = {}
 
     for path in sorted(files):
         wb = load_workbook(path, data_only=True)
@@ -480,6 +480,12 @@ def read_xlsx_files(folder: str):
                     proizvodnja_nt += val
                 else:
                     proizvodnja_vt += val
+
+                if dt is not None:
+                    d_only = dt.date()
+                    if d_only not in predano_po_datumu_satu:
+                        predano_po_datumu_satu[d_only] = [0.0] * 24
+                    predano_po_datumu_satu[d_only][dt.hour] += val
             else:
                 if tarifa == "NT":
                     potrosnja_nt += val
@@ -510,8 +516,8 @@ def read_xlsx_files(folder: str):
     referentni_datum = zadnji_datum or datetime.now(timezone.utc).date()
     mjesec_kljuc = f"{referentni_datum.year:04d}-{referentni_datum.month:02d}"
 
-    satni_stavke, dnevni_stavke, zadnja_dnevna = _izgradi_satni_i_dnevni_niz(
-        potrosnja_po_datumu_satu, referentni_datum
+    detaljne_serije = _izgradi_detaljne_serije(
+        potrosnja_po_datumu_satu, predano_po_datumu_satu, referentni_datum
     )
 
     return {
@@ -524,20 +530,7 @@ def read_xlsx_files(folder: str):
         "proizvodnja_vt_kwh": round(proizvodnja_vt, 3),
         "proizvodnja_nt_kwh": round(proizvodnja_nt, 3),
         "razlika_plus_minus_kwh": round(potrosnja_kwh - proizvodnja_kwh, 3),
-        "satni_podaci": {
-            "datum": referentni_datum.isoformat(),
-            "naslov": f"{referentni_datum.strftime('%d.%m.%Y.')}: Potrošnja po satima (P+)",
-            "jedinica": "kWh",
-            "ukupno_kwh": zadnja_dnevna,
-            "sati": satni_stavke,
-        },
-        "dnevni_podaci": {
-            "mjesec": mjesec_kljuc,
-            "naslov": f"Dnevna potrošnja (P+) — {mjesec_kljuc}",
-            "jedinica": "kWh",
-            "trenutna_vrijednost": zadnja_dnevna,
-            "dani": dnevni_stavke,
-        },
+        "detaljni_podaci": detaljne_serije,
         **obracun,
         "izvori": datoteke_info,
     }
