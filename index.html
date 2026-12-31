@@ -46,7 +46,7 @@
 
     .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
-    button, .toggle-pill {
+    button, select, .toggle-pill {
       background: var(--card);
       color: var(--text);
       border: 1px solid var(--border);
@@ -57,7 +57,14 @@
       transition: border-color 0.2s ease, transform 0.15s ease;
     }
 
-    button:hover { border-color: var(--accent); }
+    select {
+      padding: 5px 9px;
+      font-size: 0.82rem;
+      border-radius: 8px;
+      background: #0f172a;
+    }
+
+    button:hover, select:hover { border-color: var(--accent); }
     button:active { transform: scale(0.98); }
 
     #refresh-btn {
@@ -241,17 +248,27 @@
 
     .graf-header {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
 
     .graf-header .card-title { margin-bottom: 0; }
 
+    .graf-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
     .graf-nav {
       display: inline-flex;
       gap: 6px;
+      margin-left: auto;
     }
 
     .graf-nav-btn {
@@ -405,7 +422,22 @@
 
     <div class="card">
       <div class="graf-header">
-        <div class="card-title">Mjesečni pregled po mjesecima: Preuzeto (P+) i Predano (P-)</div>
+        <div class="card-title" id="graf-naslov">Mjesečni pregled po mjesecima: Preuzeto (P+) i Predano (P-)</div>
+      </div>
+      <div class="graf-toolbar">
+        <select id="graf-mod" aria-label="Način prikaza grafa">
+          <option value="mjesecno">Mjesečno</option>
+          <option value="dnevno">Dnevno (arhiva)</option>
+        </select>
+        <select id="graf-godina" aria-label="Godina">
+          <option value="SVE">Sve godine</option>
+        </select>
+        <select id="graf-mjesec" aria-label="Mjesec">
+          <option value="SVI">Svi mjeseci</option>
+        </select>
+        <select id="graf-dan" aria-label="Dan">
+          <option value="SVI">Svi dani</option>
+        </select>
         <div class="graf-nav">
           <button type="button" class="graf-nav-btn" id="graf-lijevo" title="Pomakni lijevo">←</button>
           <button type="button" class="graf-nav-btn" id="graf-desno" title="Pomakni desno">→</button>
@@ -416,6 +448,7 @@
           <canvas id="mjesecniGraf"></canvas>
         </div>
       </div>
+      <div class="card-sub" id="graf-meta">Izvor mjesečnih stupaca: podaci.json · Arhiva: kalendar_arhiva.json</div>
     </div>
 
     <div class="card">
@@ -467,8 +500,10 @@
   </div>
 
   <script>
-    const JSON_URL =
-      "https://raw.githubusercontent.com/dariomadzar121-coder/mjerni-podaci-sync/main/podaci.json";
+    const BASE_RAW_URL =
+      "https://raw.githubusercontent.com/dariomadzar121-coder/mjerni-podaci-sync/main";
+    const JSON_URL = `${BASE_RAW_URL}/podaci.json`;
+    const ARCHIVE_URL = `${BASE_RAW_URL}/kalendar_arhiva.json`;
 
     const TARIFE = {
       opskrbaVt: 0.097189,
@@ -491,6 +526,7 @@
     const prefersReducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     let zadnjiPodaci = null;
+    let arhivaKalendara = {};
     let mjesecniChart = null;
     const brojcanikStanje = new WeakMap();
 
@@ -709,31 +745,144 @@
       }
     }
 
+    function sinkronizirajFiltereArhive() {
+      const godSel = document.getElementById("graf-godina");
+      const mjSel = document.getElementById("graf-mjesec");
+      const danSel = document.getElementById("graf-dan");
+
+      const prevGod = godSel.value;
+      const prevMj = mjSel.value;
+      const prevDan = danSel.value;
+
+      const godine = Object.keys(arhivaKalendara || {}).sort();
+      godSel.innerHTML = `<option value="SVE">Sve godine</option>` +
+        godine.map(g => `<option value="${g}">${g}</option>`).join("");
+      if (godine.includes(prevGod)) godSel.value = prevGod;
+
+      const aktivneGodine = godSel.value === "SVE" ? godine : [godSel.value];
+      const mjeseciSet = new Set();
+      for (const g of aktivneGodine) {
+        for (const m of Object.keys(arhivaKalendara[g] || {})) {
+          mjeseciSet.add(m);
+        }
+      }
+      const mjeseci = Array.from(mjeseciSet).sort();
+      mjSel.innerHTML = `<option value="SVI">Svi mjeseci</option>` +
+        mjeseci.map(m => `<option value="${m}">${m}</option>`).join("");
+      if (mjeseci.includes(prevMj)) mjSel.value = prevMj;
+
+      const daniSet = new Set();
+      for (const g of aktivneGodine) {
+        const mjObj = arhivaKalendara[g] || {};
+        const aktivniMj = mjSel.value === "SVI" ? Object.keys(mjObj) : (mjObj[mjSel.value] ? [mjSel.value] : []);
+        for (const m of aktivniMj) {
+          for (const dan of Object.keys(mjObj[m] || {})) {
+            daniSet.add(dan);
+          }
+        }
+      }
+      const dani = Array.from(daniSet).sort();
+      danSel.innerHTML = `<option value="SVI">Svi dani</option>` +
+        dani.map(d => `<option value="${d}">${d}.</option>`).join("");
+      if (dani.includes(prevDan)) danSel.value = prevDan;
+    }
+
     function prikaziGraf(povijest, d) {
-      const kljucevi = Object.keys(povijest || {})
-        .map(k => samoMjesec(k))
-        .sort();
-      const labels = kljucevi;
-      const preuzetoSeries = kljucevi.map(k => {
-        const st = povijest[k] || {};
-        if (st.preuzeto_kwh !== undefined) return Number(st.preuzeto_kwh || 0);
-        if (st.potrosnja_kwh !== undefined) return Number(st.potrosnja_kwh || 0);
-        if (k === samoMjesec(d.mjesec)) return Number(d.potrosnja_kwh || 0);
-        return 0;
-      });
-      const predanoSeries = kljucevi.map(k => {
-        const st = povijest[k] || {};
-        if (st.predano_kwh !== undefined) return Number(st.predano_kwh || 0);
-        if (st.proizvodnja_kwh !== undefined) return Number(st.proizvodnja_kwh || 0);
-        if (k === samoMjesec(d.mjesec)) return Number(d.proizvodnja_kwh || 0);
-        return 0;
-      });
+      const mod = document.getElementById("graf-mod").value;
+      const godFilter = document.getElementById("graf-godina").value;
+      const mjFilter = document.getElementById("graf-mjesec").value;
+      const danFilter = document.getElementById("graf-dan").value;
+
+      const naslovEl = document.getElementById("graf-naslov");
+      const metaEl = document.getElementById("graf-meta");
+
+      let labels = [];
+      let preuzetoSeries = [];
+      let predanoSeries = [];
+      let sirinaPoStavci = 58;
+
+      const imaArhivu = arhivaKalendara && Object.keys(arhivaKalendara).length > 0;
+
+      if (mod === "dnevno" && imaArhivu && danFilter !== "SVI" && godFilter !== "SVE" && mjFilter !== "SVI") {
+        const zapis = arhivaKalendara?.[godFilter]?.[mjFilter]?.[danFilter];
+        const pPlusSatno = Array.isArray(zapis?.p_plus) ? zapis.p_plus : [];
+        const pMinusSatno = Array.isArray(zapis?.p_minus) ? zapis.p_minus : [];
+
+        labels = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`);
+        preuzetoSeries = labels.map((_, h) => Number(pPlusSatno[h] || 0));
+        predanoSeries = labels.map((_, h) => Number(pMinusSatno[h] || 0));
+        sirinaPoStavci = 44;
+
+        naslovEl.textContent = `Satni pregled (${zapis?.datum || `${godFilter}-${mjFilter}-${danFilter}`}): Preuzeto (P+) i Predano (P-)`;
+        metaEl.textContent = `Izvor: kalendar_arhiva.json · Ukupno P+: ${fmtKwh(zapis?.p_plus_ukupno)} kWh · P-: ${fmtKwh(zapis?.p_minus_ukupno)} kWh`;
+      } else if (mod === "dnevno" && imaArhivu) {
+        const stavke = [];
+        const godine = godFilter === "SVE" ? Object.keys(arhivaKalendara).sort() : [godFilter];
+
+        for (const g of godine) {
+          const mjObj = arhivaKalendara[g] || {};
+          const mjeseci = mjFilter === "SVI" ? Object.keys(mjObj).sort() : (mjObj[mjFilter] ? [mjFilter] : []);
+          for (const m of mjeseci) {
+            const daniObj = mjObj[m] || {};
+            const dani = danFilter === "SVI" ? Object.keys(daniObj).sort() : (daniObj[danFilter] ? [danFilter] : []);
+            for (const dan of dani) {
+              const z = daniObj[dan] || {};
+              stavke.push({
+                label: z.datum ? z.datum.slice(5) : `${m}-${dan}`,
+                pPlus: Number(z.p_plus_ukupno ?? 0),
+                pMinus: Number(z.p_minus_ukupno ?? 0)
+              });
+            }
+          }
+        }
+
+        labels = stavke.map(s => s.label);
+        preuzetoSeries = stavke.map(s => s.pPlus);
+        predanoSeries = stavke.map(s => s.pMinus);
+        sirinaPoStavci = 46;
+
+        naslovEl.textContent = "Dnevni pregled iz arhive: Preuzeto (P+) i Predano (P-)";
+        metaEl.textContent = `Izvor: kalendar_arhiva.json · Prikazano dana: ${labels.length}`;
+      } else {
+        let kljucevi = Object.keys(povijest || {})
+          .map(k => samoMjesec(k))
+          .filter(Boolean)
+          .sort();
+
+        if (godFilter !== "SVE") {
+          kljucevi = kljucevi.filter(k => k.startsWith(`${godFilter}-`));
+        }
+        if (mjFilter !== "SVI") {
+          kljucevi = kljucevi.filter(k => k.endsWith(`-${mjFilter}`));
+        }
+
+        labels = kljucevi;
+        preuzetoSeries = kljucevi.map(k => {
+          const st = povijest[k] || {};
+          if (st.preuzeto_kwh !== undefined) return Number(st.preuzeto_kwh || 0);
+          if (st.potrosnja_kwh !== undefined) return Number(st.potrosnja_kwh || 0);
+          if (k === samoMjesec(d.mjesec)) return Number(d.potrosnja_kwh || 0);
+          return 0;
+        });
+        predanoSeries = kljucevi.map(k => {
+          const st = povijest[k] || {};
+          if (st.predano_kwh !== undefined) return Number(st.predano_kwh || 0);
+          if (st.proizvodnja_kwh !== undefined) return Number(st.proizvodnja_kwh || 0);
+          if (k === samoMjesec(d.mjesec)) return Number(d.proizvodnja_kwh || 0);
+          return 0;
+        });
+        sirinaPoStavci = 58;
+
+        naslovEl.textContent = "Mjesečni pregled po mjesecima: Preuzeto (P+) i Predano (P-)";
+        metaEl.textContent = imaArhivu
+          ? "Izvor mjesečnih stupaca: podaci.json · Arhiva kalendar_arhiva.json učitana"
+          : "Izvor mjesečnih stupaca: podaci.json · kalendar_arhiva.json nije pronađena ili je prazna";
+      }
 
       const scrollBox = document.getElementById("graf-scroll");
       const wrapBox = document.getElementById("graf-wrap");
       const containerWidth = scrollBox ? scrollBox.clientWidth : 680;
-      const sirinaPoMjesecu = 58;
-      const potrebnaSirina = Math.max(containerWidth, labels.length * sirinaPoMjesecu);
+      const potrebnaSirina = Math.max(containerWidth, labels.length * sirinaPoStavci);
       if (wrapBox) {
         wrapBox.style.width = `${potrebnaSirina}px`;
       }
@@ -873,6 +1022,7 @@
       const r = izracunaj(d, saPopustom);
 
       prikaziCiklus(d, r.povijest);
+      sinkronizirajFiltereArhive();
       prikaziGraf(r.povijest, d);
       prikaziSaldoDnevno(d, r);
 
@@ -959,15 +1109,30 @@
         `Zadnje ažuriranje: ${azurirano} · Otkupna cijena: ${r.cijenaOtkupa.toFixed(6)} €/kWh`;
     }
 
+    async function ucitajArhivu() {
+      try {
+        const res = await fetch(`${ARCHIVE_URL}?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) return {};
+        const data = await res.json();
+        return data && typeof data === "object" ? data : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
     async function ucitaj() {
       const errBox = document.getElementById("error-box");
       const refreshBtn = document.getElementById("refresh-btn");
       errBox.style.display = "none";
       refreshBtn.classList.add("is-refreshing");
       try {
-        const res = await fetch(`${JSON_URL}?t=${Date.now()}`, { cache: "no-store" });
+        const [res, arhiva] = await Promise.all([
+          fetch(`${JSON_URL}?t=${Date.now()}`, { cache: "no-store" }),
+          ucitajArhivu()
+        ]);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
+        arhivaKalendara = arhiva;
         zadnjiPodaci = data;
         prikaziPodatke(data);
       } catch (err) {
@@ -982,6 +1147,24 @@
     document.getElementById("refresh-btn").addEventListener("click", ucitaj);
     document.getElementById("popust-toggle").addEventListener("change", () => {
       if (zadnjiPodaci) prikaziPodatke(zadnjiPodaci);
+    });
+
+    document.getElementById("graf-mod").addEventListener("change", () => {
+      if (zadnjiPodaci) prikaziGraf(zadnjiPodaci.povijest_mjeseci || {}, zadnjiPodaci);
+    });
+
+    document.getElementById("graf-godina").addEventListener("change", () => {
+      sinkronizirajFiltereArhive();
+      if (zadnjiPodaci) prikaziGraf(zadnjiPodaci.povijest_mjeseci || {}, zadnjiPodaci);
+    });
+
+    document.getElementById("graf-mjesec").addEventListener("change", () => {
+      sinkronizirajFiltereArhive();
+      if (zadnjiPodaci) prikaziGraf(zadnjiPodaci.povijest_mjeseci || {}, zadnjiPodaci);
+    });
+
+    document.getElementById("graf-dan").addEventListener("change", () => {
+      if (zadnjiPodaci) prikaziGraf(zadnjiPodaci.povijest_mjeseci || {}, zadnjiPodaci);
     });
 
     document.getElementById("graf-lijevo").addEventListener("click", () => {
