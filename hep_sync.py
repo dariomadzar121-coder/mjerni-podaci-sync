@@ -10,7 +10,6 @@ LOGIN_URL = "https://mjerenje.hep.hr"
 DOWNLOAD_DIR = "downloads"
 OUTPUT_FILE = "podaci.json"
 HISTORY_FILE = "povijest_salda.json"
-ARCHIVE_FILE = "kalendar_arhiva.json"
 
 # Tarifni parametri prema računu (HEPI bijeli / E-K-N-BIJ1, PDV 13%)
 CIJENA_OPSKRBA_VT = 0.097189
@@ -140,8 +139,6 @@ def download_hep_files(user: str, password: str, omm: str):
             _click_p_minus_and_download(page)
         except Exception as e:
             print("Napomena kod P-:", e)
-
-        browser.close()
 
 
 def parse_number(val) -> float:
@@ -355,105 +352,17 @@ def _izracunaj_trosak(potrosnja_vt: float, potrosnja_nt: float, proizvodnja_vt: 
     }
 
 
-def _ucitaj_i_spoji_kalendar(novi_kalendar: dict) -> dict:
-    spojeno: dict[str, dict[str, dict[str, dict]]] = {}
-
-    izvori = []
-    if os.path.exists(ARCHIVE_FILE):
-        try:
-            with open(ARCHIVE_FILE, "r", encoding="utf-8") as f:
-                arh = json.load(f)
-                if isinstance(arh, dict):
-                    izvori.append(arh)
-        except Exception:
-            pass
-
-    if os.path.exists(OUTPUT_FILE):
-        try:
-            with open(OUTPUT_FILE, "r", encoding="utf-8") as f:
-                out = json.load(f)
-                if isinstance(out, dict):
-                    kal_out = out.get("detaljni_podaci", {}).get("kalendar")
-                    if isinstance(kal_out, dict):
-                        izvori.append(kal_out)
-        except Exception:
-            pass
-
-    izvori.append(novi_kalendar or {})
-
-    for src in izvori:
-        if not isinstance(src, dict):
-            continue
-        for g, m_map in src.items():
-            if not isinstance(m_map, dict):
-                continue
-            spojeno.setdefault(str(g), {})
-            for m, d_map in m_map.items():
-                if not isinstance(d_map, dict):
-                    continue
-                spojeno[str(g)].setdefault(str(m), {})
-                for d_key, dan_obj in d_map.items():
-                    if isinstance(dan_obj, dict):
-                        spojeno[str(g)][str(m)][str(d_key)] = dan_obj
-
-    try:
-        with open(ARCHIVE_FILE, "w", encoding="utf-8") as f:
-            json.dump(spojeno, f, ensure_ascii=False, indent=2, sort_keys=True)
-    except Exception as e:
-        print("Napomena pri spremanju kalendar_arhiva.json:", e)
-
-    return spojeno
-
-
-def _izgradi_detaljne_serije(
-    potrosnja_po_datumu_satu: dict[date, list[float]],
-    predano_po_datumu_satu: dict[date, list[float]],
-    zadnji_datum: date,
-):
-    novi_kalendar: dict[str, dict[str, dict[str, dict]]] = {}
-    svi_datumi = sorted(set(potrosnja_po_datumu_satu.keys()) | set(predano_po_datumu_satu.keys()))
-
-    for d_key in svi_datumi:
-        g_str = f"{d_key.year:04d}"
-        m_str = f"{d_key.month:02d}"
-        d_str = f"{d_key.day:02d}"
-
-        p_plus_24 = [round(v, 3) for v in potrosnja_po_datumu_satu.get(d_key, [0.0] * 24)]
-        p_minus_24 = [round(v, 3) for v in predano_po_datumu_satu.get(d_key, [0.0] * 24)]
-
-        novi_kalendar.setdefault(g_str, {}).setdefault(m_str, {})[d_str] = {
-            "datum": d_key.isoformat(),
-            "p_plus": p_plus_24,
-            "p_minus": p_minus_24,
-            "p_plus_ukupno": round(sum(p_plus_24), 3),
-            "p_minus_ukupno": round(sum(p_minus_24), 3),
-        }
-
-    kalendar = _ucitaj_i_spoji_kalendar(novi_kalendar)
-
-    return {
-        "zadnji_datum": zadnji_datum.isoformat(),
-        "kalendar": kalendar,
-    }
-
-
 def read_xlsx_files(folder: str):
-    raw_files = glob.glob(os.path.join(folder, "*.xlsx"))
-    # Imenovane datoteke imaju prednost nad generičkim nazivima poput "+.xlsx"
-    files = sorted(
-        raw_files,
-        key=lambda p: (1 if os.path.basename(p) in {"+.xlsx", "-.xlsx"} else 0, os.path.basename(p)),
-    )
-
+    files = glob.glob(os.path.join(folder, "*.xlsx"))
+    potrosnja_vt = 0.0
+    potrosnja_nt = 0.0
+    proizvodnja_vt = 0.0
+    proizvodnja_nt = 0.0
     datoteke_info = []
     unrecognized_logged = 0
     zadnji_datum: date | None = None
 
-    # Deduplicirani intervali po (smjer, dt, redni_broj_unutar_datoteke)
-    # Time izbjegavamo dvostruko zbrajanje istih datoteka, dok čuvamo DST ponavljanje u listopadu
-    dedup_intervals: dict[tuple[str, datetime, int], tuple[str, float, date | None]] = {}
-
-    for path in files:
+    for path in sorted(files):
         wb = load_workbook(path, data_only=True)
         ws = wb["Data"] if "Data" in wb.sheetnames else wb.active
 
@@ -498,12 +407,13 @@ def read_xlsx_files(folder: str):
             continue
 
         file_sums = {}
-        seen_in_file: dict[tuple[str, datetime], int] = {}
-
         for row in ws.iter_rows(min_row=header_row_idx + 1, values_only=True):
             if not row or val_col >= len(row):
                 continue
             val = parse_number(row[val_col])
+            if val == 0.0:
+                continue
+
             obis = (
                 str(row[obis_col]).strip()
                 if obis_col is not None and obis_col < len(row) and row[obis_col]
@@ -513,31 +423,36 @@ def read_xlsx_files(folder: str):
             raw_vrijeme = row[vrijeme_col] if vrijeme_col is not None and vrijeme_col < len(row) else None
             dt = _parse_datum_time(raw_datum, raw_vrijeme)
 
-            if dt is None and val != 0.0 and unrecognized_logged < 3:
+            if dt is not None:
+                if zadnji_datum is None or dt.date() > zadnji_datum:
+                    zadnji_datum = dt.date()
+            elif unrecognized_logged < 3:
                 print("NEPREPOZNAT DATUM:", repr(raw_datum), repr(raw_vrijeme), "datoteka:", os.path.basename(path))
                 unrecognized_logged += 1
 
             tarifa = _odredi_tarifu(obis, dt)
+
+            key = (obis, tarifa)
+            if key not in file_sums:
+                file_sums[key] = {"kwh": 0.0, "count": 0}
+            file_sums[key]["kwh"] += val
+            file_sums[key]["count"] += 1
+
             is_minus = (
                 ("A-" in obis.upper())
                 or ("P-" in obis.upper())
                 or ("minus" in os.path.basename(path).lower())
             )
-            direction = "minus" if is_minus else "plus"
-
-            if val != 0.0:
-                key_sum = (obis, tarifa)
-                if key_sum not in file_sums:
-                    file_sums[key_sum] = {"kwh": 0.0, "count": 0}
-                file_sums[key_sum]["kwh"] += val
-                file_sums[key_sum]["count"] += 1
-
-            if dt is not None:
-                occ = seen_in_file.get((direction, dt), 0)
-                seen_in_file[(direction, dt)] = occ + 1
-                k = (direction, dt, occ)
-                if k not in dedup_intervals or (dedup_intervals[k][1] == 0.0 and val != 0.0):
-                    dedup_intervals[k] = (obis, val, dt)
+            if is_minus:
+                if tarifa == "NT":
+                    proizvodnja_nt += val
+                else:
+                    proizvodnja_vt += val
+            else:
+                if tarifa == "NT":
+                    potrosnja_nt += val
+                else:
+                    potrosnja_vt += val
 
         for (obis, tarifa), stats in file_sums.items():
             datoteke_info.append(
@@ -550,47 +465,12 @@ def read_xlsx_files(folder: str):
                 }
             )
 
-    potrosnja_vt = 0.0
-    potrosnja_nt = 0.0
-    proizvodnja_vt = 0.0
-    proizvodnja_nt = 0.0
-    potrosnja_po_datumu_satu: dict[date, list[float]] = {}
-    predano_po_datumu_satu: dict[date, list[float]] = {}
-
-    for (direction, dt, _occ), (obis, val, _) in dedup_intervals.items():
-        if zadnji_datum is None or dt.date() > zadnji_datum:
-            zadnji_datum = dt.date()
-
-        tarifa = _odredi_tarifu(obis, dt)
-        d_only = dt.date()
-
-        if direction == "minus":
-            if tarifa == "NT":
-                proizvodnja_nt += val
-            else:
-                proizvodnja_vt += val
-            if d_only not in predano_po_datumu_satu:
-                predano_po_datumu_satu[d_only] = [0.0] * 24
-            predano_po_datumu_satu[d_only][dt.hour] += val
-        else:
-            if tarifa == "NT":
-                potrosnja_nt += val
-            else:
-                potrosnja_vt += val
-            if d_only not in potrosnja_po_datumu_satu:
-                potrosnja_po_datumu_satu[d_only] = [0.0] * 24
-            potrosnja_po_datumu_satu[d_only][dt.hour] += val
-
     potrosnja_kwh = round(potrosnja_vt + potrosnja_nt, 3)
     proizvodnja_kwh = round(proizvodnja_vt + proizvodnja_nt, 3)
     obracun = _izracunaj_trosak(potrosnja_vt, potrosnja_nt, proizvodnja_vt, proizvodnja_nt)
 
     referentni_datum = zadnji_datum or datetime.now(timezone.utc).date()
     mjesec_kljuc = f"{referentni_datum.year:04d}-{referentni_datum.month:02d}"
-
-    detaljne_serije = _izgradi_detaljne_serije(
-        potrosnja_po_datumu_satu, predano_po_datumu_satu, referentni_datum
-    )
 
     return {
         "mjesec": mjesec_kljuc,
@@ -602,7 +482,6 @@ def read_xlsx_files(folder: str):
         "proizvodnja_vt_kwh": round(proizvodnja_vt, 3),
         "proizvodnja_nt_kwh": round(proizvodnja_nt, 3),
         "razlika_plus_minus_kwh": round(potrosnja_kwh - proizvodnja_kwh, 3),
-        "detaljni_podaci": detaljne_serije,
         **obracun,
         "izvori": datoteke_info,
     }
@@ -696,6 +575,8 @@ def _azuriraj_povijest_i_saldo(summary: dict) -> tuple[dict, float]:
     with open(HISTORY_FILE, "w", encoding="utf-8") as f:
         json.dump(povijest, f, ensure_ascii=False, indent=2, sort_keys=True)
 
+    # Saldo ide od ulaznog stanja (219,48 €) i bilanci od 2026-12 nadalje,
+    # ali se nikad ne spušta ispod 0,00 € (dok ne dođu novi viškovi predaje)
     kumulativni_saldo = float(POCETNI_SALDO_EUR)
     for k in sorted(povijest.keys()):
         if str(k) >= SALDO_OD_MJESECA:
@@ -711,11 +592,10 @@ def main():
     password = os.environ.get("HEP_PASS", "").strip()
     omm = os.environ.get("OMM", "900237175").strip()
 
-    if user and password:
-        download_hep_files(user, password, omm)
-    elif not os.path.isdir(DOWNLOAD_DIR):
-        raise RuntimeError("Nedostaju HEP_USER/HEP_PASS varijable i nema mape downloads.")
+    if not user or not password:
+        raise RuntimeError("Nedostaju HEP_USER ili HEP_PASS environment varijable.")
 
+    download_hep_files(user, password, omm)
     summary = read_xlsx_files(DOWNLOAD_DIR)
     povijest, ukupni_saldo = _azuriraj_povijest_i_saldo(summary)
 
@@ -742,5 +622,3 @@ def main():
 if __name__ == "__main__":
     main()
 
-if __name__ == "__main__":
-    main()
