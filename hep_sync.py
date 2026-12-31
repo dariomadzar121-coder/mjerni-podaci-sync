@@ -10,6 +10,7 @@ LOGIN_URL = "https://mjerenje.hep.hr"
 DOWNLOAD_DIR = "downloads"
 OUTPUT_FILE = "podaci.json"
 HISTORY_FILE = "povijest_salda.json"
+ARCHIVE_FILE = "kalendar_arhiva.json"
 
 # Tarifni parametri prema računu (HEPI bijeli / E-K-N-BIJ1, PDV 13%)
 CIJENA_OPSKRBA_VT = 0.097189
@@ -352,12 +353,62 @@ def _izracunaj_trosak(potrosnja_vt: float, potrosnja_nt: float, proizvodnja_vt: 
     }
 
 
+def _ucitaj_i_spoji_kalendar(novi_kalendar: dict) -> dict:
+    spojeno: dict[str, dict[str, dict[str, dict]]] = {}
+
+    izvori = []
+    if os.path.exists(ARCHIVE_FILE):
+        try:
+            with open(ARCHIVE_FILE, "r", encoding="utf-8") as f:
+                arh = json.load(f)
+                if isinstance(arh, dict):
+                    izvori.append(arh)
+        except Exception:
+            pass
+
+    if os.path.exists(OUTPUT_FILE):
+        try:
+            with open(OUTPUT_FILE, "r", encoding="utf-8") as f:
+                out = json.load(f)
+                if isinstance(out, dict):
+                    kal_out = out.get("detaljni_podaci", {}).get("kalendar")
+                    if isinstance(kal_out, dict):
+                        izvori.append(kal_out)
+        except Exception:
+            pass
+
+    izvori.append(novi_kalendar or {})
+
+    for src in izvori:
+        if not isinstance(src, dict):
+            continue
+        for g, m_map in src.items():
+            if not isinstance(m_map, dict):
+                continue
+            spojeno.setdefault(str(g), {})
+            for m, d_map in m_map.items():
+                if not isinstance(d_map, dict):
+                    continue
+                spojeno[str(g)].setdefault(str(m), {})
+                for d_key, dan_obj in d_map.items():
+                    if isinstance(dan_obj, dict):
+                        spojeno[str(g)][str(m)][str(d_key)] = dan_obj
+
+    try:
+        with open(ARCHIVE_FILE, "w", encoding="utf-8") as f:
+            json.dump(spojeno, f, ensure_ascii=False, indent=2, sort_keys=True)
+    except Exception as e:
+        print("Napomena pri spremanju kalendar_arhiva.json:", e)
+
+    return spojeno
+
+
 def _izgradi_detaljne_serije(
     potrosnja_po_datumu_satu: dict[date, list[float]],
     predano_po_datumu_satu: dict[date, list[float]],
     zadnji_datum: date,
 ):
-    kalendar: dict[str, dict[str, dict[str, dict]]] = {}
+    novi_kalendar: dict[str, dict[str, dict[str, dict]]] = {}
     svi_datumi = sorted(set(potrosnja_po_datumu_satu.keys()) | set(predano_po_datumu_satu.keys()))
 
     for d_key in svi_datumi:
@@ -368,13 +419,15 @@ def _izgradi_detaljne_serije(
         p_plus_24 = [round(v, 3) for v in potrosnja_po_datumu_satu.get(d_key, [0.0] * 24)]
         p_minus_24 = [round(v, 3) for v in predano_po_datumu_satu.get(d_key, [0.0] * 24)]
 
-        kalendar.setdefault(g_str, {}).setdefault(m_str, {})[d_str] = {
+        novi_kalendar.setdefault(g_str, {}).setdefault(m_str, {})[d_str] = {
             "datum": d_key.isoformat(),
             "p_plus": p_plus_24,
             "p_minus": p_minus_24,
             "p_plus_ukupno": round(sum(p_plus_24), 3),
             "p_minus_ukupno": round(sum(p_minus_24), 3),
         }
+
+    kalendar = _ucitaj_i_spoji_kalendar(novi_kalendar)
 
     return {
         "zadnji_datum": zadnji_datum.isoformat(),
