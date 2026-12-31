@@ -10,7 +10,6 @@ LOGIN_URL = "https://mjerenje.hep.hr"
 DOWNLOAD_DIR = "downloads"
 OUTPUT_FILE = "podaci.json"
 HISTORY_FILE = "povijest_salda.json"
-ARCHIVE_FILE = "kalendar_arhiva.json"
 
 # Tarifni parametri prema računu (HEPI bijeli / E-K-N-BIJ1, PDV 13%)
 CIJENA_OPSKRBA_VT = 0.097189
@@ -346,61 +345,6 @@ def _izracunaj_trosak(potrosnja_vt: float, potrosnja_nt: float, proizvodnja_vt: 
     }
 
 
-def _azuriraj_kalendar_arhivu(daily_hourly: dict[date, dict[str, list[float]]]) -> dict:
-    arhiva: dict = {}
-    if os.path.exists(ARCHIVE_FILE):
-        try:
-            with open(ARCHIVE_FILE, "r", encoding="utf-8") as f:
-                loaded = json.load(f)
-                if isinstance(loaded, dict):
-                    arhiva = loaded
-        except Exception:
-            arhiva = {}
-
-    for d_obj, satni in sorted(daily_hourly.items()):
-        god_key = f"{d_obj.year:04d}"
-        mj_key = f"{d_obj.month:02d}"
-        dan_key = f"{d_obj.day:02d}"
-
-        p_plus = [round(float(x), 3) for x in satni["p_plus"][:24]]
-        p_minus = [round(float(x), 3) for x in satni["p_minus"][:24]]
-        while len(p_plus) < 24:
-            p_plus.append(0.0)
-        while len(p_minus) < 24:
-            p_minus.append(0.0)
-
-        p_plus_ukupno = round(sum(p_plus), 3)
-        p_minus_ukupno = round(sum(p_minus), 3)
-
-        arhiva.setdefault(god_key, {})
-        arhiva[god_key].setdefault(mj_key, {})
-        arhiva[god_key][mj_key][dan_key] = {
-            "datum": d_obj.isoformat(),
-            "p_minus": p_minus,
-            "p_minus_ukupno": p_minus_ukupno,
-            "p_plus": p_plus,
-            "p_plus_ukupno": p_plus_ukupno,
-        }
-
-    # Sortiraj ključeve godina, mjeseci i dana uredno
-    sortirana_arhiva: dict = {}
-    for g in sorted(arhiva.keys()):
-        if not isinstance(arhiva[g], dict):
-            continue
-        sortirana_arhiva[g] = {}
-        for m in sorted(arhiva[g].keys()):
-            if not isinstance(arhiva[g][m], dict):
-                continue
-            sortirana_arhiva[g][m] = {
-                dan: arhiva[g][m][dan] for dan in sorted(arhiva[g][m].keys())
-            }
-
-    with open(ARCHIVE_FILE, "w", encoding="utf-8") as f:
-        json.dump(sortirana_arhiva, f, ensure_ascii=False, indent=2)
-
-    return sortirana_arhiva
-
-
 def read_xlsx_files(folder: str):
     files = glob.glob(os.path.join(folder, "*.xlsx"))
     potrosnja_vt = 0.0
@@ -410,7 +354,6 @@ def read_xlsx_files(folder: str):
     datoteke_info = []
     unrecognized_logged = 0
     zadnji_datum: date | None = None
-    daily_hourly: dict[date, dict[str, list[float]]] = {}
 
     for path in sorted(files):
         wb = load_workbook(path, data_only=True)
@@ -503,19 +446,6 @@ def read_xlsx_files(folder: str):
                 else:
                     potrosnja_vt += val
 
-            if dt is not None:
-                d_key = dt.date()
-                h_idx = max(0, min(23, dt.hour))
-                if d_key not in daily_hourly:
-                    daily_hourly[d_key] = {
-                        "p_plus": [0.0] * 24,
-                        "p_minus": [0.0] * 24,
-                    }
-                if is_minus:
-                    daily_hourly[d_key]["p_minus"][h_idx] += val
-                else:
-                    daily_hourly[d_key]["p_plus"][h_idx] += val
-
         for (obis, tarifa), stats in file_sums.items():
             datoteke_info.append(
                 {
@@ -526,8 +456,6 @@ def read_xlsx_files(folder: str):
                     "zapisa": stats["count"],
                 }
             )
-
-    _azuriraj_kalendar_arhivu(daily_hourly)
 
     potrosnja_kwh = round(potrosnja_vt + potrosnja_nt, 3)
     proizvodnja_kwh = round(proizvodnja_vt + proizvodnja_nt, 3)
@@ -639,6 +567,8 @@ def _azuriraj_povijest_i_saldo(summary: dict) -> tuple[dict, float]:
     with open(HISTORY_FILE, "w", encoding="utf-8") as f:
         json.dump(povijest, f, ensure_ascii=False, indent=2, sort_keys=True)
 
+    # Saldo ide od ulaznog stanja (219,48 €) i bilanci od 2026-12 nadalje,
+    # ali se nikad ne spušta ispod 0,00 € (dok ne dođu novi viškovi predaje)
     kumulativni_saldo = float(POCETNI_SALDO_EUR)
     for k in sorted(povijest.keys()):
         if str(k) >= SALDO_OD_MJESECA:
