@@ -234,10 +234,6 @@
       animation: warnPulse 2s ease-in-out infinite;
     }
 
-    .load-fill.is-over::after {
-      animation: shimmerSweep 2.6s ease-in-out infinite;
-    }
-
     .load-meta {
       display: flex;
       flex-wrap: wrap;
@@ -264,6 +260,13 @@
       gap: 8px;
       margin-bottom: 12px;
       align-items: center;
+    }
+
+    .picker-col label {
+      display: block;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 4px;
     }
 
     .chart-wrap {
@@ -398,16 +401,25 @@
       </div>
 
       <div class="picker-row">
-        <select id="sel-godina" aria-label="Godina"></select>
-        <select id="sel-mjesec" aria-label="Mjesec"></select>
-        <select id="sel-dan" aria-label="Dan"></select>
+        <div class="picker-col">
+          <label for="sel-godina">Godina</label>
+          <select id="sel-godina" aria-label="Godina"></select>
+        </div>
+        <div class="picker-col">
+          <label for="sel-mjesec">Mjesec</label>
+          <select id="sel-mjesec" aria-label="Mjesec"></select>
+        </div>
+        <div class="picker-col">
+          <label for="sel-dan">Dan</label>
+          <select id="sel-dan" aria-label="Dan"></select>
+        </div>
       </div>
 
       <div class="chart-wrap">
         <canvas id="detaljniGraf"></canvas>
       </div>
       <div class="point-readout" id="detalji-tocno-mjesto"></div>
-      <div class="card-sub" id="detalji-sazetak">Odaberi godinu u padajućem izborniku.</div>
+      <div class="card-sub" id="detalji-sazetak">Odaberi godinu, mjesec ili dan u padajućem izborniku.</div>
     </div>
 
     <div class="card">
@@ -589,15 +601,13 @@
       return {};
     }
 
-    function popuniGodine(d, resetMjesecIDan = false) {
+    function popuniGodine(d, odabranaGodinaOverride = null) {
       const kal = getKalendar(d);
       const selG = document.getElementById("sel-godina");
       const selM = document.getElementById("sel-mjesec");
       const selD = document.getElementById("sel-dan");
 
       const godine = Object.keys(kal).sort();
-      const prethodnaG = selG.value;
-
       if (!godine.length) {
         selG.innerHTML = `<option value="">—</option>`;
         selM.innerHTML = `<option value="">—</option>`;
@@ -605,55 +615,74 @@
         return;
       }
 
-      const odabranaG = godine.includes(prethodnaG) ? prethodnaG : "";
-      selG.innerHTML =
-        `<option value=""${odabranaG === "" ? " selected" : ""}>— Godina —</option>` +
-        godine.map(g => `<option value="${g}"${g === odabranaG ? " selected" : ""}>${g}.</option>`).join("");
-
-      if (resetMjesecIDan || !odabranaG) {
-        popuniMjesec(d, "");
+      let ciljG = odabranaGodinaOverride !== null ? odabranaGodinaOverride : selG.value;
+      if (!ciljG && !godine.includes("")) {
+        const zadnji = d?.zadnji_datum || "";
+        const mZad = zadnji.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        ciljG = mZad && godine.includes(mZad[1]) ? mZad[1] : godine[godine.length - 1];
       }
+
+      const validG = godine.includes(ciljG) ? ciljG : godine[godine.length - 1];
+      selG.innerHTML = godine
+        .map(g => `<option value="${g}"${g === validG ? " selected" : ""}>${g}.</option>`)
+        .join("");
+
+      popuniMjesec(d, null);
     }
 
-    function popuniMjesec(d, odabraniMjesec = "") {
+    function popuniMjesec(d, odabraniMjesecOverride = null) {
       const kal = getKalendar(d);
       const g = document.getElementById("sel-godina").value;
       const selM = document.getElementById("sel-mjesec");
 
       if (!g || !kal[g]) {
-        selM.innerHTML = `<option value="" selected>—</option>`;
-        popuniDan(d, "");
+        selM.innerHTML = `<option value="">—</option>`;
+        popuniDan(d, null);
         return;
       }
 
       const mjeseci = Object.keys(kal[g]).sort();
-      const valM = mjeseci.includes(odabraniMjesec) ? odabraniMjesec : "";
+      let ciljM = odabraniMjesecOverride !== null ? odabraniMjesecOverride : selM.value;
+      if (!ciljM) {
+        const zadnji = d?.zadnji_datum || "";
+        const mZad = zadnji.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        ciljM = mZad && mZad[1] === g && mjeseci.includes(mZad[2]) ? mZad[2] : mjeseci[mjeseci.length - 1];
+      }
+
+      const validM = mjeseci.includes(ciljM) ? ciljM : mjeseci[mjeseci.length - 1];
       selM.innerHTML =
-        `<option value=""${valM === "" ? " selected" : ""}>—</option>` +
+        `<option value="">Svi mjeseci (${g}.)</option>` +
         mjeseci.map(m => {
           const naziv = NAZIVI_MJESECI[m] ? `${Number(m)}. (${NAZIVI_MJESECI[m]})` : `${Number(m)}.`;
-          return `<option value="${m}"${m === valM ? " selected" : ""}>${naziv}</option>`;
+          return `<option value="${m}"${m === validM ? " selected" : ""}>${naziv}</option>`;
         }).join("");
 
-      popuniDan(d, "");
+      popuniDan(d, null);
     }
 
-    function popuniDan(d, odabraniDan = "") {
+    function popuniDan(d, odabraniDanOverride = null) {
       const kal = getKalendar(d);
       const g = document.getElementById("sel-godina").value;
       const m = document.getElementById("sel-mjesec").value;
       const selD = document.getElementById("sel-dan");
 
       if (!g || !m || !kal[g] || !kal[g][m]) {
-        selD.innerHTML = `<option value="" selected>—</option>`;
+        selD.innerHTML = `<option value="">—</option>`;
         return;
       }
 
       const dani = Object.keys(kal[g][m]).sort();
-      const valD = dani.includes(odabraniDan) ? odabraniDan : "";
+      let ciljD = odabraniDanOverride !== null ? odabraniDanOverride : selD.value;
+      if (!ciljD) {
+        const zadnji = d?.zadnji_datum || "";
+        const mZad = zadnji.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        ciljD = mZad && mZad[1] === g && mZad[2] === m && dani.includes(mZad[3]) ? mZad[3] : dani[dani.length - 1];
+      }
+
+      const validD = dani.includes(ciljD) ? ciljD : dani[dani.length - 1];
       selD.innerHTML =
-        `<option value=""${valD === "" ? " selected" : ""}>—</option>` +
-        dani.map(dayKey => `<option value="${dayKey}"${dayKey === valD ? " selected" : ""}>${Number(dayKey)}.</option>`).join("");
+        `<option value="">Svi dani (${Number(m)}./${g}.)</option>` +
+        dani.map(dayKey => `<option value="${dayKey}"${dayKey === validD ? " selected" : ""}>${Number(dayKey)}.</option>`).join("");
     }
 
     function azurirajOcitanjeTocke(index, labels, pPlusArr, pMinusArr, jeSatniPrikaz) {
@@ -693,7 +722,7 @@
 
       if (!g || !kal[g]) {
         naslovEl.textContent = "Pregled potrošnje i proizvodnje";
-        sazetakEl.textContent = "Odaberi godinu u padajućem izborniku (mjesec i dan ostaju na — dok ih ne odabereš).";
+        sazetakEl.textContent = "Nema dostupnih kalendarskih podataka u podaci.json.";
       } else if (g && m && dayKey && kal[g][m] && kal[g][m][dayKey]) {
         jeSatniPrikaz = true;
         const danObj = kal[g][m][dayKey];
@@ -1112,7 +1141,9 @@
       const r = izracunaj(d, saPopustom, saFiksnom);
 
       prikaziCiklus(d, r.povijest);
-      popuniGodine(d, !zadrziIzbornike);
+      if (!zadrziIzbornike) {
+        popuniGodine(d, null);
+      }
       prikaziDetaljniGraf(d);
       prikaziSaldoDnevno(d, r);
 
