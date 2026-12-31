@@ -352,6 +352,37 @@ def _izracunaj_trosak(potrosnja_vt: float, potrosnja_nt: float, proizvodnja_vt: 
     }
 
 
+def _izgradi_satni_i_dnevni_niz(
+    potrosnja_po_datumu_satu: dict[date, list[float]],
+    zadnji_datum: date,
+):
+    sati_vals = potrosnja_po_datumu_satu.get(zadnji_datum, [0.0] * 24)
+    satni_stavke = []
+    for h in range(24):
+        v = round(sati_vals[h], 3)
+        v_str = f"{v:.3f}".replace(".", ",")
+        satni_stavke.append({
+            "label": f"{h:02d}h",
+            "period": f"{h:02d}:00 – {h:02d}:59",
+            "value": v,
+            "tooltip": f"{h:02d}:00 – {h:02d}:59: {v_str} kWh",
+        })
+
+    ciljni_mj = (zadnji_datum.year, zadnji_datum.month)
+    dnevni_stavke = []
+    for d_key in sorted(potrosnja_po_datumu_satu.keys()):
+        if (d_key.year, d_key.month) == ciljni_mj:
+            d_sum = round(sum(potrosnja_po_datumu_satu[d_key]), 3)
+            dnevni_stavke.append({
+                "datum": d_key.isoformat(),
+                "label": f"{d_key.day:02d}.{d_key.month:02d}.",
+                "value": d_sum,
+            })
+
+    zadnja_dnevna = round(sum(sati_vals), 3)
+    return satni_stavke, dnevni_stavke, zadnja_dnevna
+
+
 def read_xlsx_files(folder: str):
     files = glob.glob(os.path.join(folder, "*.xlsx"))
     potrosnja_vt = 0.0
@@ -361,6 +392,7 @@ def read_xlsx_files(folder: str):
     datoteke_info = []
     unrecognized_logged = 0
     zadnji_datum: date | None = None
+    potrosnja_po_datumu_satu: dict[date, list[float]] = {}
 
     for path in sorted(files):
         wb = load_workbook(path, data_only=True)
@@ -454,6 +486,12 @@ def read_xlsx_files(folder: str):
                 else:
                     potrosnja_vt += val
 
+                if dt is not None:
+                    d_only = dt.date()
+                    if d_only not in potrosnja_po_datumu_satu:
+                        potrosnja_po_datumu_satu[d_only] = [0.0] * 24
+                    potrosnja_po_datumu_satu[d_only][dt.hour] += val
+
         for (obis, tarifa), stats in file_sums.items():
             datoteke_info.append(
                 {
@@ -472,6 +510,10 @@ def read_xlsx_files(folder: str):
     referentni_datum = zadnji_datum or datetime.now(timezone.utc).date()
     mjesec_kljuc = f"{referentni_datum.year:04d}-{referentni_datum.month:02d}"
 
+    satni_stavke, dnevni_stavke, zadnja_dnevna = _izgradi_satni_i_dnevni_niz(
+        potrosnja_po_datumu_satu, referentni_datum
+    )
+
     return {
         "mjesec": mjesec_kljuc,
         "zadnji_datum": referentni_datum.isoformat(),
@@ -482,6 +524,20 @@ def read_xlsx_files(folder: str):
         "proizvodnja_vt_kwh": round(proizvodnja_vt, 3),
         "proizvodnja_nt_kwh": round(proizvodnja_nt, 3),
         "razlika_plus_minus_kwh": round(potrosnja_kwh - proizvodnja_kwh, 3),
+        "satni_podaci": {
+            "datum": referentni_datum.isoformat(),
+            "naslov": f"{referentni_datum.strftime('%d.%m.%Y.')}: Potrošnja po satima (P+)",
+            "jedinica": "kWh",
+            "ukupno_kwh": zadnja_dnevna,
+            "sati": satni_stavke,
+        },
+        "dnevni_podaci": {
+            "mjesec": mjesec_kljuc,
+            "naslov": f"Dnevna potrošnja (P+) — {mjesec_kljuc}",
+            "jedinica": "kWh",
+            "trenutna_vrijednost": zadnja_dnevna,
+            "dani": dnevni_stavke,
+        },
         **obracun,
         "izvori": datoteke_info,
     }
@@ -575,8 +631,6 @@ def _azuriraj_povijest_i_saldo(summary: dict) -> tuple[dict, float]:
     with open(HISTORY_FILE, "w", encoding="utf-8") as f:
         json.dump(povijest, f, ensure_ascii=False, indent=2, sort_keys=True)
 
-    # Saldo ide od ulaznog stanja (219,48 €) i bilanci od 2026-12 nadalje,
-    # ali se nikad ne spušta ispod 0,00 € (dok ne dođu novi viškovi predaje)
     kumulativni_saldo = float(POCETNI_SALDO_EUR)
     for k in sorted(povijest.keys()):
         if str(k) >= SALDO_OD_MJESECA:
