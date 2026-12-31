@@ -10,6 +10,7 @@ LOGIN_URL = "https://mjerenje.hep.hr"
 DOWNLOAD_DIR = "downloads"
 OUTPUT_FILE = "podaci.json"
 HISTORY_FILE = "povijest_salda.json"
+ARCHIVE_FILE = "kalendar_arhiva.json"
 
 # Tarifni parametri prema računu (HEPI bijeli / E-K-N-BIJ1, PDV 13%)
 CIJENA_OPSKRBA_VT = 0.097189
@@ -352,6 +353,39 @@ def _izracunaj_trosak(potrosnja_vt: float, potrosnja_nt: float, proizvodnja_vt: 
     }
 
 
+def _pronadi_tablicu(ws):
+    for idx, row in enumerate(ws.iter_rows(values_only=True), start=1):
+        row_str = [str(c).strip() if c is not None else "" for c in row]
+        if any("datum" in c.lower() for c in row_str) and any(
+            "energija" in c.lower()
+            or "value" in c.lower()
+            or "vrijednost" in c.lower()
+            or "količina" in c.lower()
+            for c in row_str
+        ):
+            obis_col = next(
+                (i for i, h in enumerate(row_str) if "obis" in h.lower() or "registar" in h.lower() or "šifra" in h.lower()),
+                None,
+            )
+            val_col = next((i for i, h in enumerate(row_str) if "energija" in h.lower()), None)
+            if val_col is None:
+                val_col = next(
+                    (
+                        i
+                        for i, h in enumerate(row_str)
+                        if ("vrijednost" in h.lower() and "snaga" not in h.lower())
+                        or "value" in h.lower()
+                        or "količina" in h.lower()
+                    ),
+                    None,
+                )
+            datum_col = next((i for i, h in enumerate(row_str) if "datum" in h.lower()), None)
+            vrijeme_col = next((i for i, h in enumerate(row_str) if "vrijeme" in h.lower()), None)
+            if val_col is not None:
+                return idx, obis_col, val_col, datum_col, vrijeme_col
+    return None
+
+
 def read_xlsx_files(folder: str):
     files = glob.glob(os.path.join(folder, "*.xlsx"))
     potrosnja_vt = 0.0
@@ -366,45 +400,10 @@ def read_xlsx_files(folder: str):
         wb = load_workbook(path, data_only=True)
         ws = wb["Data"] if "Data" in wb.sheetnames else wb.active
 
-        headers = []
-        header_row_idx = None
-        for idx, row in enumerate(ws.iter_rows(values_only=True), start=1):
-            row_str = [str(c).strip() if c is not None else "" for c in row]
-            if any("datum" in c.lower() for c in row_str) and any(
-                "energija" in c.lower()
-                or "value" in c.lower()
-                or "vrijednost" in c.lower()
-                or "količina" in c.lower()
-                for c in row_str
-            ):
-                headers = row_str
-                header_row_idx = idx
-                break
-
-        if not headers:
+        parsed_meta = _pronadi_tablicu(ws)
+        if not parsed_meta:
             continue
-
-        obis_col = next(
-            (i for i, h in enumerate(headers) if "obis" in h.lower() or "registar" in h.lower() or "šifra" in h.lower()),
-            None,
-        )
-        val_col = next((i for i, h in enumerate(headers) if "energija" in h.lower()), None)
-        if val_col is None:
-            val_col = next(
-                (
-                    i
-                    for i, h in enumerate(headers)
-                    if ("vrijednost" in h.lower() and "snaga" not in h.lower())
-                    or "value" in h.lower()
-                    or "količina" in h.lower()
-                ),
-                None,
-            )
-        datum_col = next((i for i, h in enumerate(headers) if "datum" in h.lower()), None)
-        vrijeme_col = next((i for i, h in enumerate(headers) if "vrijeme" in h.lower()), None)
-
-        if val_col is None:
-            continue
+        header_row_idx, obis_col, val_col, datum_col, vrijeme_col = parsed_meta
 
         file_sums = {}
         for row in ws.iter_rows(min_row=header_row_idx + 1, values_only=True):
@@ -485,6 +484,87 @@ def read_xlsx_files(folder: str):
         **obracun,
         "izvori": datoteke_info,
     }
+
+
+def azuriraj_kalendar_arhivu(folder: str):
+    arhiva = {}
+    if os.path.exists(ARCHIVE_FILE):
+        try:
+            with open(ARCHIVE_FILE, "r", encoding="utf-8") as f:
+                loaded = json.load(f)
+                if isinstance(loaded, dict):
+                    arhiva = loaded
+        except Exception:
+            arhiva = {}
+
+    dnevni_sati: dict[date, dict[str, list[float]]] = {}
+    files = glob.glob(os.path.join(folder, "*.xlsx"))
+
+    for path in sorted(files):
+        wb = load_workbook(path, data_only=True)
+        ws = wb["Data"] if "Data" in wb.sheetnames else wb.active
+        parsed_meta = _pronadi_tablicu(ws)
+        if not parsed_meta:
+            continue
+        header_row_idx, obis_col, val_col, datum_col, vrijeme_col = parsed_meta
+
+        for row in ws.iter_rows(min_row=header_row_idx + 1, values_only=True):
+            if not row or val_col >= len(row):
+                continue
+            val = parse_number(row[val_col])
+            if val == 0.0:
+                continue
+
+            obis = (
+                str(row[obis_col]).strip()
+                if obis_col is not None and obis_col < len(row) and row[obis_col]
+                else "NEPOZNATO"
+            )
+            raw_datum = row[datum_col] if datum_col is not None and datum_col < len(row) else None
+            raw_vrijeme = row[vrijeme_col] if vrijeme_col is not None and vrijeme_col < len(row) else None
+            dt = _parse_datum_time(raw_datum, raw_vrijeme)
+            if dt is None:
+                continue
+
+            dan_obj = dt.date()
+            sat_idx = max(0, min(23, dt.hour))
+
+            if dan_obj not in dnevni_sati:
+                dnevni_sati[dan_obj] = {
+                    "p_plus": [0.0] * 24,
+                    "p_minus": [0.0] * 24,
+                }
+
+            is_minus = (
+                ("A-" in obis.upper())
+                or ("P-" in obis.upper())
+                or ("minus" in os.path.basename(path).lower())
+            )
+            if is_minus:
+                dnevni_sati[dan_obj]["p_minus"][sat_idx] += val
+            else:
+                dnevni_sati[dan_obj]["p_plus"][sat_idx] += val
+
+    for dan_obj in sorted(dnevni_sati.keys()):
+        g_str = f"{dan_obj.year:04d}"
+        m_str = f"{dan_obj.month:02d}"
+        d_str = f"{dan_obj.day:02d}"
+
+        p_plus_arr = [round(x, 3) for x in dnevni_sati[dan_obj]["p_plus"]]
+        p_minus_arr = [round(x, 3) for x in dnevni_sati[dan_obj]["p_minus"]]
+
+        arhiva.setdefault(g_str, {})
+        arhiva[g_str].setdefault(m_str, {})
+        arhiva[g_str][m_str][d_str] = {
+            "datum": dan_obj.isoformat(),
+            "p_minus": p_minus_arr,
+            "p_minus_ukupno": round(sum(p_minus_arr), 3),
+            "p_plus": p_plus_arr,
+            "p_plus_ukupno": round(sum(p_plus_arr), 3),
+        }
+
+    with open(ARCHIVE_FILE, "w", encoding="utf-8") as f:
+        json.dump(arhiva, f, ensure_ascii=False, indent=2, sort_keys=True)
 
 
 def _izracunaj_ciklus(ref_date: date, povijest: dict) -> dict:
@@ -575,8 +655,6 @@ def _azuriraj_povijest_i_saldo(summary: dict) -> tuple[dict, float]:
     with open(HISTORY_FILE, "w", encoding="utf-8") as f:
         json.dump(povijest, f, ensure_ascii=False, indent=2, sort_keys=True)
 
-    # Saldo ide od ulaznog stanja (219,48 €) i bilanci od 2026-12 nadalje,
-    # ali se nikad ne spušta ispod 0,00 € (dok ne dođu novi viškovi predaje)
     kumulativni_saldo = float(POCETNI_SALDO_EUR)
     for k in sorted(povijest.keys()):
         if str(k) >= SALDO_OD_MJESECA:
@@ -597,6 +675,7 @@ def main():
 
     download_hep_files(user, password, omm)
     summary = read_xlsx_files(DOWNLOAD_DIR)
+    azuriraj_kalendar_arhivu(DOWNLOAD_DIR)
     povijest, ukupni_saldo = _azuriraj_povijest_i_saldo(summary)
 
     ref_date = date.fromisoformat(summary["zadnji_datum"])
@@ -621,4 +700,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
