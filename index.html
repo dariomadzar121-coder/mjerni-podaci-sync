@@ -157,6 +157,18 @@
     .card-title { font-size: 0.84rem; color: var(--muted); margin-bottom: 6px; }
     .card-sub { font-size: 0.86rem; color: var(--muted); margin-top: 8px; }
 
+    .point-readout {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border);
+      font-size: 0.86rem;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      display: none;
+    }
+
     .green { color: var(--green); }
     .amber { color: var(--amber); }
     .red { color: var(--red); }
@@ -256,7 +268,7 @@
 
     .chart-wrap {
       position: relative;
-      height: 230px;
+      height: 240px;
       min-width: 100%;
     }
 
@@ -395,6 +407,7 @@
       <div class="chart-wrap">
         <canvas id="detaljniGraf"></canvas>
       </div>
+      <div class="point-readout" id="detalji-tocno-mjesto"></div>
       <div class="card-sub" id="detalji-sazetak">Odaberi godinu u padajućem izborniku.</div>
     </div>
 
@@ -644,6 +657,24 @@
         dani.map(dayKey => `<option value="${dayKey}"${dayKey === valD ? " selected" : ""}>${Number(dayKey)}.</option>`).join("");
     }
 
+    function azurirajOcitanjeTocke(index, labels, pPlusArr, pMinusArr, jeSatniPrikaz) {
+      const readoutEl = document.getElementById("detalji-tocno-mjesto");
+      if (index == null || index < 0 || index >= labels.length) {
+        return;
+      }
+      const oznaka = labels[index];
+      const pp = Number(pPlusArr[index] ?? 0);
+      const pm = Number(pMinusArr[index] ?? 0);
+      const neto = +(pp - pm).toFixed(3);
+      const prefiks = jeSatniPrikaz ? `U ${oznaka}` : `Za ${oznaka}`;
+      readoutEl.style.display = "block";
+      readoutEl.innerHTML =
+        `<strong>${prefiks}:</strong> ` +
+        `Potrošnja (P+): <span style="color:#38bdf8;font-weight:600;">${fmtKwh(pp)} kWh</span> · ` +
+        `Proizvodnja (P-): <span style="color:#22c55e;font-weight:600;">${fmtKwh(pm)} kWh</span> · ` +
+        `Neto: <strong>${fmtKwh(neto)} kWh</strong>`;
+    }
+
     function prikaziDetaljniGraf(d) {
       const kal = getKalendar(d);
       const g = document.getElementById("sel-godina").value;
@@ -652,15 +683,20 @@
 
       const naslovEl = document.getElementById("detalji-naslov");
       const sazetakEl = document.getElementById("detalji-sazetak");
+      const readoutEl = document.getElementById("detalji-tocno-mjesto");
+      readoutEl.style.display = "none";
+      readoutEl.textContent = "";
 
       let labels = [];
       let pPlusArr = [];
       let pMinusArr = [];
+      let jeSatniPrikaz = false;
 
       if (!g || !kal[g]) {
         naslovEl.textContent = "Pregled potrošnje i proizvodnje";
         sazetakEl.textContent = "Odaberi godinu u padajućem izborniku (mjesec i dan ostaju na — dok ih ne odabereš).";
       } else if (g && m && dayKey && kal[g][m] && kal[g][m][dayKey]) {
+        jeSatniPrikaz = true;
         const danObj = kal[g][m][dayKey];
         const datumTekst = `${Number(dayKey)}.${Number(m)}.${g}.`;
         naslovEl.textContent = `Po satima · ${datumTekst}`;
@@ -683,7 +719,7 @@
         }
 
         sazetakEl.textContent =
-          `Dan ${datumTekst} po satima: P+ ${fmtKwh(sumPlus)} kWh · P- ${fmtKwh(sumMinus)} kWh · Neto ${fmtKwh(sumPlus - sumMinus)} kWh`;
+          `Dan ${datumTekst} po satima (klikni ili dotakni graf za točan sat): P+ ${fmtKwh(sumPlus)} kWh · P- ${fmtKwh(sumMinus)} kWh · Neto ${fmtKwh(sumPlus - sumMinus)} kWh`;
       } else if (g && m && kal[g][m]) {
         const mjesecObj = kal[g][m];
         const daniKeys = Object.keys(mjesecObj).sort();
@@ -738,11 +774,34 @@
         detaljniChart.destroy();
       }
 
-      detaljniChart = new Chart(ctx, {
-        type: "bar",
-        data: {
-          labels,
-          datasets: [
+      const chartType = jeSatniPrikaz ? "line" : "bar";
+
+      const datasets = jeSatniPrikaz
+        ? [
+            {
+              label: "Potrošnja P+ (kWh)",
+              data: pPlusArr,
+              borderColor: "#38bdf8",
+              backgroundColor: "rgba(56, 189, 248, 0.16)",
+              fill: true,
+              tension: 0.3,
+              borderWidth: 2.5,
+              pointRadius: 3.5,
+              pointHoverRadius: 6
+            },
+            {
+              label: "Proizvodnja P- (kWh)",
+              data: pMinusArr,
+              borderColor: "#22c55e",
+              backgroundColor: "rgba(34, 197, 94, 0.14)",
+              fill: true,
+              tension: 0.3,
+              borderWidth: 2.5,
+              pointRadius: 3.5,
+              pointHoverRadius: 6
+            }
+          ]
+        : [
             {
               label: "Potrošnja P+ (kWh)",
               data: pPlusArr,
@@ -755,15 +814,35 @@
               backgroundColor: "#22c55e",
               borderRadius: 5
             }
-          ]
+          ];
+
+      detaljniChart = new Chart(ctx, {
+        type: chartType,
+        data: {
+          labels,
+          datasets
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          animation: prefersReducedMotion ? false : { duration: 500 },
+          animation: prefersReducedMotion ? false : { duration: 450 },
+          interaction: {
+            mode: "index",
+            intersect: false
+          },
+          onClick: (_event, elements) => {
+            if (!elements || !elements.length) return;
+            const idx = elements[0].index;
+            azurirajOcitanjeTocke(idx, labels, pPlusArr, pMinusArr, jeSatniPrikaz);
+          },
           scales: {
             x: {
-              ticks: { color: "#cbd5e1", maxRotation: 0, autoSkip: true, maxTicksLimit: 12 },
+              ticks: {
+                color: "#cbd5e1",
+                maxRotation: 0,
+                autoSkip: true,
+                maxTicksLimit: jeSatniPrikaz ? 8 : 12
+              },
               grid: { color: "rgba(148, 163, 184, 0.1)" }
             },
             y: {
@@ -773,7 +852,18 @@
             }
           },
           plugins: {
-            legend: { labels: { color: "#f8fafc" } }
+            legend: { labels: { color: "#f8fafc" } },
+            tooltip: {
+              callbacks: {
+                afterBody: (items) => {
+                  if (!items || !items.length) return "";
+                  const idx = items[0].dataIndex;
+                  const pp = Number(pPlusArr[idx] ?? 0);
+                  const pm = Number(pMinusArr[idx] ?? 0);
+                  return `Neto (P+ - P-): ${fmtKwh(pp - pm)} kWh`;
+                }
+              }
+            }
           }
         }
       });
@@ -1123,7 +1213,7 @@
       prikaziDetaljniGraf(zadnjiPodaci);
     });
 
-    document.getElementById("sel-mjesec").addEventListener("change", (e) => {
+    document.getElementById("sel-mjesec").addEventListener("change", () => {
       if (!zadnjiPodaci) return;
       popuniDan(zadnjiPodaci, "");
       prikaziDetaljniGraf(zadnjiPodaci);
