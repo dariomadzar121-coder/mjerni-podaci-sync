@@ -333,15 +333,6 @@
     </div>
     <div class="card">
       <div class="graf-header">
-        <div class="card-title" id="satni-graf-naslov">Potrošnja po satima (P+)</div>
-      </div>
-      <div class="chart-wrap">
-        <canvas id="satniGraf"></canvas>
-      </div>
-      <div class="card-sub" id="satni-graf-sub">Ukupno preuzeto taj dan: — kWh</div>
-    </div>
-    <div class="card">
-      <div class="graf-header">
         <div class="card-title" id="dnevni-graf-naslov">Dnevna potrošnja (P+)</div>
       </div>
       <div class="chart-wrap">
@@ -432,7 +423,6 @@
     const prefersReducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let zadnjiPodaci = null;
     let mjesecniChart = null;
-    let satniChart = null;
     let dnevniChart = null;
     const brojcanikStanje = new WeakMap();
 
@@ -667,59 +657,6 @@
         projEl.className = "green";
       }
     }
-    function prikaziSatniGraf(d) {
-      const satni = d.satni_podaci && typeof d.satni_podaci === "object" ? d.satni_podaci : {};
-      const sati = Array.isArray(satni.sati) ? satni.sati : [];
-      const labels = sati.length ? sati.map(s => s.label) : Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}h`);
-      const values = sati.length ? sati.map(s => Number(s.value || 0)) : Array(24).fill(0);
-      const tooltips = sati.map(s => s.tooltip || `${s.label}: ${fmtKwh(s.value)} kWh`);
-
-      document.getElementById("satni-graf-naslov").textContent =
-        satni.naslov || `${d.zadnji_datum || ""}: Potrošnja po satima (P+)`;
-      document.getElementById("satni-graf-sub").textContent =
-        `Ukupno preuzeto taj dan: ${fmtKwh(satni.ukupno_kwh ?? values.reduce((a, b) => a + b, 0))} kWh`;
-
-      const ctx = document.getElementById("satniGraf").getContext("2d");
-      if (satniChart) {
-        satniChart.destroy();
-      }
-      satniChart = new Chart(ctx, {
-        type: "bar",
-        data: {
-          labels,
-          datasets: [{
-            label: "Preuzeto P+ (kWh)",
-            data: values,
-            backgroundColor: "#38bdf8",
-            borderRadius: 5
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          animation: prefersReducedMotion ? false : { duration: 600 },
-          scales: {
-            x: {
-              ticks: { color: "#cbd5e1", maxRotation: 0, autoSkip: true, maxTicksLimit: 12 },
-              grid: { color: "rgba(148, 163, 184, 0.1)" }
-            },
-            y: {
-              beginAtZero: true,
-              ticks: { color: "#cbd5e1" },
-              grid: { color: "rgba(148, 163, 184, 0.12)" }
-            }
-          },
-          plugins: {
-            legend: { labels: { color: "#f8fafc" } },
-            tooltip: {
-              callbacks: {
-                label: (ctxItem) => tooltips[ctxItem.dataIndex] || `${fmtKwh(ctxItem.raw)} kWh`
-              }
-            }
-          }
-        }
-      });
-    }
     function prikaziDnevniGraf(d) {
       const dnevni = d.dnevni_podaci && typeof d.dnevni_podaci === "object" ? d.dnevni_podaci : {};
       const dani = Array.isArray(dnevni.dani) ? dnevni.dani : [];
@@ -938,7 +875,6 @@
       const r = izracunaj(d, saPopustom, saFiksnom);
 
       prikaziCiklus(d, r.povijest);
-      prikaziSatniGraf(d);
       prikaziDnevniGraf(d);
       prikaziGraf(r.povijest, d);
       prikaziSaldoDnevno(d, r);
