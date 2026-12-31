@@ -51,7 +51,7 @@
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 8px 12px;
+      padding: 8px 10px;
       font-size: 0.88rem;
       cursor: pointer;
       transition: border-color 0.2s ease, transform 0.15s ease;
@@ -59,6 +59,8 @@
 
     select {
       background-color: #0f172a;
+      min-width: 0;
+      width: 100%;
     }
 
     button:hover, select:hover { border-color: var(--accent); }
@@ -153,7 +155,7 @@
     }
 
     .card-title { font-size: 0.84rem; color: var(--muted); margin-bottom: 6px; }
-    .card-sub { font-size: 0.86rem; color: var(--muted); margin-top: 6px; }
+    .card-sub { font-size: 0.86rem; color: var(--muted); margin-top: 8px; }
 
     .green { color: var(--green); }
     .amber { color: var(--amber); }
@@ -238,11 +240,11 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
       flex-wrap: wrap;
     }
 
-    .graf-header .card-title { margin-bottom: 0; }
+    .graf-header .card-title { margin-bottom: 0; font-size: 0.96rem; color: var(--text); font-weight: 600; }
 
     .graf-nav {
       display: inline-flex;
@@ -258,19 +260,10 @@
 
     .picker-row {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 8px;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
       align-items: center;
-    }
-
-    @media (max-width: 600px) {
-      .picker-row {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-      }
-      .picker-row select:last-child {
-        grid-column: 1 / -1;
-      }
     }
 
     .chart-scroll {
@@ -406,38 +399,22 @@
       <div class="otkup-sub" id="otkup-detalj">Nema viška predaje u tekućem mjesecu</div>
     </div>
 
-    <!-- JEDNA KARTICA: PADUJUĆI IZBORNICI (GODINA, MJESEC, DAN) + GRAF + TABLICA -->
+    <!-- JEDNA KARTICA: PADAJUĆI IZBORNICI (GODINA, MJESEC, DAN) + GRAF -->
     <div class="card" id="detalji-kartica">
       <div class="graf-header">
-        <div class="card-title" id="detalji-naslov">Pregled po datumu</div>
+        <div class="card-title" id="detalji-naslov">Pregled potrošnje i proizvodnje</div>
       </div>
 
       <div class="picker-row">
         <select id="sel-godina" aria-label="Godina"></select>
         <select id="sel-mjesec" aria-label="Mjesec"></select>
         <select id="sel-dan" aria-label="Dan"></select>
-        <select id="sel-mod" aria-label="Način prikaza">
-          <option value="sati">Po satima (00h–23h)</option>
-          <option value="dani">Dani u mjesecu</option>
-        </select>
       </div>
 
       <div class="chart-wrap">
         <canvas id="detaljniGraf"></canvas>
       </div>
       <div class="card-sub" id="detalji-sazetak">—</div>
-
-      <table>
-        <thead>
-          <tr>
-            <th id="th-interval">Interval</th>
-            <th class="num">Preuzeto P+ (kWh)</th>
-            <th class="num">Predano P- (kWh)</th>
-            <th class="num">Neto P+−P- (kWh)</th>
-          </tr>
-        </thead>
-        <tbody id="detalji-tbody"></tbody>
-      </table>
     </div>
 
     <div class="card">
@@ -546,6 +523,8 @@
     let zadnjiPodaci = null;
     let mjesecniChart = null;
     let detaljniChart = null;
+    // Razina grafa u toj kartici: "godina" (po mjesecima), "mjesec" (po danima), "dan" (po satima 00h-23h)
+    let aktivnaRazina = "dan";
     const brojcanikStanje = new WeakMap();
 
     function samoMjesec(v) {
@@ -682,59 +661,69 @@
         .join("");
     }
 
-    function prikaziDetaljniGrafITablicu(d) {
+    function prikaziDetaljniGraf(d) {
       const kal = getKalendar(d);
       const g = document.getElementById("sel-godina").value;
       const m = document.getElementById("sel-mjesec").value;
       const dayKey = document.getElementById("sel-dan").value;
-      const mod = document.getElementById("sel-mod").value;
 
       const naslovEl = document.getElementById("detalji-naslov");
       const sazetakEl = document.getElementById("detalji-sazetak");
-      const thIntervalEl = document.getElementById("th-interval");
-      const tbodyEl = document.getElementById("detalji-tbody");
 
-      const mjesecObj = (kal[g] && kal[g][m]) || {};
+      const godinaObj = kal[g] || {};
+      const mjeseciKeys = Object.keys(godinaObj).sort();
+      const mjesecObj = godinaObj[m] || {};
       const daniKeys = Object.keys(mjesecObj).sort();
       const danObj = mjesecObj[dayKey] || null;
 
       let labels = [];
       let pPlusArr = [];
       let pMinusArr = [];
-      let redci = [];
 
-      if (mod === "dani") {
-        thIntervalEl.textContent = "Dan";
+      if (aktivnaRazina === "godina") {
+        naslovEl.textContent = `Po mjesecima · ${g}.`;
+        let sumPlus = 0;
+        let sumMinus = 0;
+
+        for (const mk of mjeseciKeys) {
+          const dMap = godinaObj[mk] || {};
+          let mPlus = 0;
+          let mMinus = 0;
+          for (const dk of Object.keys(dMap)) {
+            mPlus += Number(dMap[dk]?.p_plus_ukupno ?? 0);
+            mMinus += Number(dMap[dk]?.p_minus_ukupno ?? 0);
+          }
+          sumPlus += mPlus;
+          sumMinus += mMinus;
+          labels.push(NAZIVI_MJESECI[mk] ? `${mk} (${NAZIVI_MJESECI[mk].slice(0, 3)})` : mk);
+          pPlusArr.push(+mPlus.toFixed(3));
+          pMinusArr.push(+mMinus.toFixed(3));
+        }
+
+        sazetakEl.textContent =
+          `Ukupno ${g}.: P+ ${fmtKwh(sumPlus)} kWh · P- ${fmtKwh(sumMinus)} kWh · Neto ${fmtKwh(sumPlus - sumMinus)} kWh`;
+      } else if (aktivnaRazina === "mjesec") {
         const mjNaziv = NAZIVI_MJESECI[m] || m;
-        naslovEl.textContent = `Dnevni pregled (${mjNaziv} ${g}.)`;
-
+        naslovEl.textContent = `Po danima · ${mjNaziv} ${g}.`;
         let sumPlus = 0;
         let sumMinus = 0;
 
         for (const dk of daniKeys) {
           const st = mjesecObj[dk];
-          const pp = Number(st.p_plus_ukupno ?? 0);
-          const pm = Number(st.p_minus_ukupno ?? 0);
-          const net = +(pp - pm).toFixed(3);
+          const pp = Number(st?.p_plus_ukupno ?? 0);
+          const pm = Number(st?.p_minus_ukupno ?? 0);
           sumPlus += pp;
           sumMinus += pm;
           labels.push(`${dk}.${m}.`);
           pPlusArr.push(pp);
           pMinusArr.push(pm);
-          redci.push({
-            interval: `${dk}.${m}.${g}.`,
-            pp,
-            pm,
-            net
-          });
         }
 
         sazetakEl.textContent =
-          `Ukupno u ${mjNaziv} ${g}. (${daniKeys.length} dana): P+ ${fmtKwh(sumPlus)} kWh · P- ${fmtKwh(sumMinus)} kWh · Neto ${fmtKwh(sumPlus - sumMinus)} kWh`;
+          `Ukupno ${mjNaziv} ${g}.: P+ ${fmtKwh(sumPlus)} kWh · P- ${fmtKwh(sumMinus)} kWh · Neto ${fmtKwh(sumPlus - sumMinus)} kWh`;
       } else {
-        thIntervalEl.textContent = "Sat";
         const datumTekst = dayKey && m && g ? `${dayKey}.${m}.${g}.` : "—";
-        naslovEl.textContent = `${datumTekst} Potrošnja po satima`;
+        naslovEl.textContent = `Po satima · ${datumTekst}`;
 
         const pp24 = danObj && Array.isArray(danObj.p_plus) ? danObj.p_plus : Array(24).fill(0);
         const pm24 = danObj && Array.isArray(danObj.p_minus) ? danObj.p_minus : Array(24).fill(0);
@@ -746,32 +735,16 @@
           const hh = String(h).padStart(2, "0");
           const pp = Number(pp24[h] ?? 0);
           const pm = Number(pm24[h] ?? 0);
-          const net = +(pp - pm).toFixed(3);
           sumPlus += pp;
           sumMinus += pm;
           labels.push(`${hh}h`);
           pPlusArr.push(pp);
           pMinusArr.push(pm);
-          redci.push({
-            interval: `${hh}:00 – ${hh}:59`,
-            pp,
-            pm,
-            net
-          });
         }
 
         sazetakEl.textContent =
           `Ukupno ${datumTekst}: P+ ${fmtKwh(sumPlus)} kWh · P- ${fmtKwh(sumMinus)} kWh · Neto ${fmtKwh(sumPlus - sumMinus)} kWh`;
       }
-
-      tbodyEl.innerHTML = redci.map(r => `
-        <tr>
-          <td>${r.interval}</td>
-          <td class="num">${fmtKwh(r.pp)}</td>
-          <td class="num green">${fmtKwh(r.pm)}</td>
-          <td class="num">${fmtKwh(r.net)}</td>
-        </tr>
-      `).join("");
 
       const ctx = document.getElementById("detaljniGraf").getContext("2d");
       if (detaljniChart) {
@@ -784,13 +757,13 @@
           labels,
           datasets: [
             {
-              label: "Preuzeto P+ (kWh)",
+              label: "Potrošnja P+ (kWh)",
               data: pPlusArr,
               backgroundColor: "#38bdf8",
               borderRadius: 5
             },
             {
-              label: "Predano P- (kWh)",
+              label: "Proizvodnja P- (kWh)",
               data: pMinusArr,
               backgroundColor: "#22c55e",
               borderRadius: 5
@@ -1158,7 +1131,7 @@
 
       prikaziCiklus(d, r.povijest);
       sinkronizirajPadajuceIzbornike(d, zadrziIzbornike);
-      prikaziDetaljniGrafITablicu(d);
+      prikaziDetaljniGraf(d);
       prikaziGraf(r.povijest, d);
       prikaziSaldoDnevno(d, r);
 
@@ -1254,24 +1227,22 @@
 
     document.getElementById("sel-godina").addEventListener("change", () => {
       if (!zadnjiPodaci) return;
+      aktivnaRazina = "godina";
       sinkronizirajPadajuceIzbornike(zadnjiPodaci, true);
-      prikaziDetaljniGrafITablicu(zadnjiPodaci);
+      prikaziDetaljniGraf(zadnjiPodaci);
     });
 
     document.getElementById("sel-mjesec").addEventListener("change", () => {
       if (!zadnjiPodaci) return;
+      aktivnaRazina = "mjesec";
       sinkronizirajPadajuceIzbornike(zadnjiPodaci, true);
-      prikaziDetaljniGrafITablicu(zadnjiPodaci);
+      prikaziDetaljniGraf(zadnjiPodaci);
     });
 
     document.getElementById("sel-dan").addEventListener("change", () => {
       if (!zadnjiPodaci) return;
-      prikaziDetaljniGrafITablicu(zadnjiPodaci);
-    });
-
-    document.getElementById("sel-mod").addEventListener("change", () => {
-      if (!zadnjiPodaci) return;
-      prikaziDetaljniGrafITablicu(zadnjiPodaci);
+      aktivnaRazina = "dan";
+      prikaziDetaljniGraf(zadnjiPodaci);
     });
 
     document.getElementById("refresh-btn").addEventListener("click", ucitaj);
