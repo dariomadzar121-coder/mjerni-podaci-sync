@@ -29,7 +29,7 @@
       line-height: 1.45;
     }
 
-    .app { max-width: 740px; margin: 0 auto; }
+    .app { max-width: 740px; margin: 0 auto; overflow-x: clip; }
 
     .topbar {
       display: flex;
@@ -264,10 +264,17 @@
       min-width: 100%;
     }
 
-    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.9rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.9rem; table-layout: auto; }
     th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
     th { color: var(--muted); font-weight: 600; }
     td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    @media (max-width: 480px) {
+      body { padding: 12px; }
+      .card { padding: 12px; }
+      table { font-size: 0.76rem; }
+      th, td { padding: 6px 3px; }
+      th.num, td.num { font-size: 0.74rem; }
+    }
 
     .status { font-size: 0.82rem; color: var(--muted); margin-top: 12px; }
 
@@ -742,7 +749,7 @@
       const scrollBox = document.getElementById("graf-scroll");
       const wrapBox = document.getElementById("graf-wrap");
       const containerWidth = scrollBox ? scrollBox.clientWidth : 680;
-      const sirinaPoMjesecu = 62;
+      const sirinaPoMjesecu = 76;
       const potrebnaSirina = Math.max(containerWidth, labels.length * sirinaPoMjesecu);
       if (wrapBox) {
         wrapBox.style.width = `${potrebnaSirina}px`;
