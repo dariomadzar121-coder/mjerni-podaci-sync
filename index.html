@@ -7,15 +7,18 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --green: #22c55e;
-      --amber: #f59e0b;
-      --red: #ef4444;
-      --border: rgba(148, 163, 184, 0.16);
+      --bg: #010101;
+      --surface: #121316;
+      --card: #181a1f;
+      --card-elevated: #20232a;
+      --text: #f7f8fa;
+      --muted: #98a0ae;
+      --accent: #52b7ff;
+      --accent-soft: rgba(82, 183, 255, 0.16);
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+      --border: rgba(255, 255, 255, 0.08);
     }
     * { box-sizing: border-box; }
     body {
@@ -25,35 +28,62 @@
       color: var(--text);
       padding: 16px;
       line-height: 1.45;
+      -webkit-tap-highlight-color: transparent;
     }
     .app { max-width: 740px; margin: 0 auto; overflow-x: clip; }
     .topbar {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 16px;
+      align-items: flex-end;
+      gap: 14px;
+      padding: 10px 4px 18px;
     }
-    h1 { margin: 0; font-size: 1.3rem; }
-    .subtitle { color: var(--muted); font-size: 0.88rem; margin-top: 2px; }
-    .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    h1 {
+      margin: 0;
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-top: 4px;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
     button, .toggle-pill, select.arhiva-select {
       background: var(--card);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 0.88rem;
+      border-radius: 999px;
+      padding: 9px 14px;
+      font-size: 0.86rem;
+      font-weight: 500;
       cursor: pointer;
-      transition: border-color 0.2s ease, transform 0.15s ease;
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
     }
-    button:hover, select.arhiva-select:hover { border-color: var(--accent); }
-    button:active { transform: scale(0.98); }
+    select.arhiva-select {
+      border-radius: 16px;
+      padding: 8px 14px;
+      background: var(--card-elevated);
+    }
+    button:hover, select.arhiva-select:hover {
+      border-color: rgba(82, 183, 255, 0.45);
+      background: var(--card-elevated);
+    }
+    button:active { transform: scale(0.97); }
     #refresh-btn {
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      background: var(--accent-soft);
+      border-color: rgba(82, 183, 255, 0.35);
+      color: #bfe6ff;
     }
     .refresh-icon {
       display: inline-block;
@@ -70,29 +100,47 @@
     .toggle-pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
       user-select: none;
     }
+    .toggle-pill input[type="checkbox"] {
+      accent-color: var(--accent);
+      width: 15px;
+      height: 15px;
+      margin: 0;
+      cursor: pointer;
+    }
     .hero {
-      background: linear-gradient(135deg, #1d4ed8 0%, #0f172a 100%);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      border-radius: 16px;
-      padding: 18px;
+      background: linear-gradient(155deg, #1a3763 0%, #141821 58%, #181a1f 100%);
+      border: 1px solid rgba(82, 183, 255, 0.24);
+      border-radius: 26px;
+      padding: 22px;
       margin-bottom: 14px;
     }
     .hero-label {
-      color: #bae6fd;
-      font-size: 0.85rem;
+      color: #b7dcff;
+      font-size: 0.78rem;
+      font-weight: 600;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.06em;
     }
-    .hero-price { font-size: 2.2rem; font-weight: 700; margin: 4px 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .hero-sub { color: #e2e8f0; font-size: 0.92rem; }
+    .hero-price {
+      font-size: 2.5rem;
+      font-weight: 700;
+      margin: 6px 0 4px;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .hero-sub {
+      color: #dce4f0;
+      font-size: 0.9rem;
+    }
     .saldo-card {
       background: var(--card);
-      border: 1px solid rgba(56, 189, 248, 0.28);
-      border-radius: 14px;
-      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 20px;
       margin-bottom: 14px;
     }
     .saldo-top {
@@ -102,12 +150,26 @@
       align-items: baseline;
       gap: 8px;
     }
-    .saldo-title { font-size: 0.95rem; font-weight: 600; color: #e2e8f0; }
-    .saldo-val { font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .saldo-sub { font-size: 0.84rem; color: var(--muted); margin-top: 4px; }
+    .saldo-title {
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .saldo-val {
+      font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .saldo-sub {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-top: 5px;
+    }
     .otkup-box {
-      margin-top: 10px;
-      padding-top: 10px;
+      margin-top: 14px;
+      padding-top: 14px;
       border-top: 1px solid var(--border);
       display: flex;
       flex-wrap: wrap;
@@ -115,13 +177,23 @@
       align-items: center;
       gap: 8px;
     }
-    .otkup-label { font-size: 0.86rem; color: #cbd5e1; }
-    .otkup-val { font-size: 1.05rem; font-weight: 700; color: var(--green); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .otkup-label {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+    .otkup-val {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--green);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
     .ciklus-card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px 16px;
+      border-radius: 26px;
+      padding: 20px;
       margin-bottom: 14px;
     }
     .ciklus-header {
@@ -132,17 +204,30 @@
       gap: 8px;
       margin-bottom: 8px;
     }
-    .ciklus-title { font-size: 0.98rem; font-weight: 700; color: #f8fafc; }
-    .ciklus-sub { font-size: 0.82rem; color: var(--muted); }
-    .ciklus-pct { font-size: 1.2rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .ciklus-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .ciklus-sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .ciklus-pct {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
     .progress-wrap {
       width: 100%;
       height: 12px;
-      background: rgba(15, 23, 42, 0.85);
+      background: #0c0d10;
       border: 1px solid var(--border);
       border-radius: 999px;
       overflow: hidden;
-      margin: 8px 0;
+      margin: 10px 0;
     }
     @keyframes pulseOver {
       0%, 100% { filter: brightness(1); }
@@ -173,9 +258,10 @@
       align-items: center;
     }
     .graf-nav button {
-      padding: 4px 10px;
+      padding: 6px 12px;
       font-size: 0.82rem;
-      border-radius: 8px;
+      border-radius: 999px;
+      background: var(--card-elevated);
     }
     .graf-scroll {
       width: 100%;
@@ -197,25 +283,36 @@
       width: 100%;
       border-collapse: collapse;
       background: var(--card);
-      border-radius: 14px;
+      border-radius: 26px;
       overflow: hidden;
       border: 1px solid var(--border);
       margin-top: 14px;
     }
     th, td {
-      padding: 10px 10px;
+      padding: 12px 12px;
       text-align: left;
       border-bottom: 1px solid var(--border);
       font-size: 0.86rem;
       font-variant-numeric: tabular-nums;
     }
-    th { color: var(--muted); font-weight: 600; background: rgba(15, 23, 42, 0.45); }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      background: var(--card-elevated);
+    }
     tr:last-child td { border-bottom: none; }
     .num { text-align: right; white-space: nowrap; }
     @media (max-width: 560px) {
       body { padding: 12px; }
+      h1 { font-size: 1.45rem; }
+      .hero, .saldo-card, .ciklus-card, .arhiva-section {
+        border-radius: 22px;
+        padding: 17px;
+      }
+      .hero-price { font-size: 2.15rem; }
+      table { border-radius: 22px; }
       th, td {
-        padding: 7px 5px;
+        padding: 9px 6px;
         font-size: 0.74rem;
         line-height: 1.25;
       }
@@ -227,7 +324,8 @@
     .amber { color: var(--amber); }
     .red { color: var(--red); }
     .footer {
-      margin-top: 12px;
+      margin-top: 14px;
+      padding: 0 6px;
       color: var(--muted);
       font-size: 0.8rem;
       display: flex;
@@ -236,11 +334,11 @@
       gap: 8px;
     }
     .error {
-      background: rgba(239, 68, 68, 0.15);
-      border: 1px solid rgba(239, 68, 68, 0.4);
+      background: rgba(248, 113, 113, 0.14);
+      border: 1px solid rgba(248, 113, 113, 0.36);
       color: #fecaca;
-      padding: 12px;
-      border-radius: 12px;
+      padding: 14px 16px;
+      border-radius: 20px;
       margin-bottom: 14px;
       display: none;
     }
@@ -250,8 +348,8 @@
       margin-top: 14px;
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px 16px;
+      border-radius: 26px;
+      padding: 20px;
     }
     .arhiva-header {
       display: flex;
@@ -259,19 +357,19 @@
       justify-content: space-between;
       align-items: center;
       gap: 10px;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
     }
     .arhiva-title {
-      font-size: 0.98rem;
+      font-size: 1rem;
       font-weight: 700;
-      color: #f8fafc;
+      color: var(--text);
     }
     .arhiva-selects {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
       align-items: center;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
     }
     .arhiva-select-group {
       display: inline-flex;
@@ -280,11 +378,6 @@
       font-size: 0.84rem;
       color: var(--muted);
     }
-    select.arhiva-select {
-      padding: 6px 10px;
-      font-size: 0.86rem;
-      background: rgba(15, 23, 42, 0.75);
-    }
     .arhiva-meta {
       display: flex;
       flex-wrap: wrap;
@@ -292,7 +385,7 @@
       gap: 8px;
       font-size: 0.83rem;
       color: var(--muted);
-      margin-bottom: 8px;
+      margin-bottom: 10px;
       font-variant-numeric: tabular-nums;
     }
     .sat-trenutak-bar {
@@ -301,11 +394,11 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      background: rgba(15, 23, 42, 0.72);
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      border-radius: 10px;
-      padding: 8px 12px;
-      margin-bottom: 10px;
+      background: var(--card-elevated);
+      border: 1px solid rgba(82, 183, 255, 0.24);
+      border-radius: 18px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
       font-size: 0.85rem;
       font-variant-numeric: tabular-nums;
     }
@@ -347,14 +440,14 @@
         <span class="saldo-title" id="saldo-mjesec-label">Bilanca mjeseca · otkup minus trošak</span>
         <span class="saldo-val" id="bilanca-mjeseca-eur">0,00 €</span>
       </div>
-      <div class="saldo-top" style="margin-top: 8px;">
+      <div class="saldo-top" style="margin-top: 10px;">
         <span class="saldo-title">Ukupni saldo (od 12/2026, ulaz 219,48 €)</span>
         <span class="saldo-val" id="ukupni-saldo-eur">219,48 €</span>
       </div>
       <div class="saldo-sub" id="saldo-detalj">Ima salda: 219,48 € · Potrošeno od početka: 0,00 €</div>
 
-      <div class="ciklus-header" style="margin-top: 12px; margin-bottom: 4px;">
-        <span class="card-label" style="font-weight: 600; color: #e2e8f0;">Potrošnja salda kroz mjesec</span>
+      <div class="ciklus-header" style="margin-top: 14px; margin-bottom: 4px;">
+        <span class="card-label" style="font-weight: 600; color: #e2e8f0; font-size: 0.84rem;">Potrošnja salda kroz mjesec</span>
         <span class="ciklus-pct" id="saldo-vrh-pct" style="font-size: 1rem;">100,0%</span>
       </div>
       <div class="progress-wrap" style="margin: 6px 0;">
@@ -365,12 +458,12 @@
         <span id="saldo-ima-txt" class="green">Ima salda: 219,48 €</span>
         <span id="saldo-potroseno-txt">Potrošeno od vrha: 0,00 €</span>
       </div>
-      <div class="saldo-sub" id="saldo-projekcija" style="margin-top: 6px;">Projekcija trajanja salda: —</div>
+      <div class="saldo-sub" id="saldo-projekcija" style="margin-top: 8px;">Projekcija trajanja salda: —</div>
 
       <div class="otkup-box" id="otkup-box">
         <div>
           <div class="otkup-label">Otkup viška predane energije (P- &gt; P+)</div>
-          <div class="saldo-sub" id="otkup-detalj" style="margin-top: 2px;">Višak predaje: 0,000 kWh</div>
+          <div class="saldo-sub" id="otkup-detalj" style="margin-top: 3px;">Višak predaje: 0,000 kWh</div>
         </div>
         <div class="otkup-val" id="otkup-plus-eur">+0,00 €</div>
       </div>
@@ -536,7 +629,7 @@
         ctx.beginPath();
         ctx.setLineDash([4, 4]);
         ctx.lineWidth = 1.5;
-        ctx.strokeStyle = "rgba(248, 250, 252, 0.55)";
+        ctx.strokeStyle = "rgba(247, 248, 250, 0.55)";
         ctx.moveTo(pt.x, chartArea.top);
         ctx.lineTo(pt.x, chartArea.bottom);
         ctx.stroke();
@@ -548,10 +641,10 @@
           if (!el) return;
           ctx.beginPath();
           ctx.arc(el.x, el.y, 6, 0, Math.PI * 2);
-          ctx.fillStyle = ds.borderColor || "#38bdf8";
+          ctx.fillStyle = ds.borderColor || "#52b7ff";
           ctx.fill();
           ctx.lineWidth = 2;
-          ctx.strokeStyle = "#0f172a";
+          ctx.strokeStyle = "#010101";
           ctx.stroke();
         });
         ctx.restore();
@@ -707,7 +800,7 @@
       );
 
       const barEl = document.getElementById("ciklus-bar");
-      barEl.style.backgroundColor = prekoraceno ? "#ef4444" : (pct >= 80 ? "#f59e0b" : "#22c55e");
+      barEl.style.backgroundColor = prekoraceno ? "#f87171" : (pct >= 80 ? "#fbbf24" : "#34d399");
       barEl.classList.toggle("is-over", prekoraceno);
 
       if (prefersReducedMotion) {
@@ -763,7 +856,7 @@
       );
 
       const barEl = document.getElementById("saldo-bar");
-      barEl.style.backgroundColor = r.ukupniSaldoPrikaz <= 0 ? "#ef4444" : (pct < 25 ? "#f59e0b" : "#22c55e");
+      barEl.style.backgroundColor = r.ukupniSaldoPrikaz <= 0 ? "#f87171" : (pct < 25 ? "#fbbf24" : "#34d399");
       barEl.style.width = `${pct}%`;
 
       document.getElementById("saldo-dnevni-tempo").textContent =
@@ -1157,8 +1250,8 @@
             {
               label: "Preuzeto (P+)",
               data: preuzetoSeries,
-              borderColor: "#38bdf8",
-              backgroundColor: "rgba(56, 189, 248, 0.16)",
+              borderColor: "#52b7ff",
+              backgroundColor: "rgba(82, 183, 255, 0.16)",
               fill: true,
               tension: 0.32,
               borderWidth: 2.5,
@@ -1168,8 +1261,8 @@
             {
               label: "Predano (P-)",
               data: predanoSeries,
-              borderColor: "#22c55e",
-              backgroundColor: "rgba(34, 197, 94, 0.14)",
+              borderColor: "#34d399",
+              backgroundColor: "rgba(52, 211, 153, 0.14)",
               fill: true,
               tension: 0.32,
               borderWidth: 2.5,
@@ -1181,14 +1274,14 @@
             {
               label: "Preuzeto (P+)",
               data: preuzetoSeries,
-              backgroundColor: "#38bdf8",
-              borderRadius: 6
+              backgroundColor: "#52b7ff",
+              borderRadius: 8
             },
             {
               label: "Predano (P-)",
               data: predanoSeries,
-              backgroundColor: "#22c55e",
-              borderRadius: 6
+              backgroundColor: "#34d399",
+              borderRadius: 8
             }
           ];
 
@@ -1221,17 +1314,17 @@
                 maxRotation: 0,
                 minRotation: 0
               },
-              grid: { color: "rgba(148, 163, 184, 0.1)" }
+              grid: { color: "rgba(255, 255, 255, 0.06)" }
             },
             y: {
               beginAtZero: true,
               ticks: { color: "#cbd5e1" },
-              grid: { color: "rgba(148, 163, 184, 0.12)" }
+              grid: { color: "rgba(255, 255, 255, 0.08)" }
             }
           },
           plugins: {
             legend: {
-              labels: { color: "#f8fafc" }
+              labels: { color: "#f7f8fa" }
             },
             tooltip: {
               enabled: true
