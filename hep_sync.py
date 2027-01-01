@@ -453,6 +453,8 @@ def _napravi_mjesecni_summary(ym: str, bucket: dict) -> dict:
         "proizvodnja_kwh": proizvodnja_kwh,
         "proizvodnja_vt_kwh": g_vt,
         "proizvodnja_nt_kwh": g_nt,
+        "max_snaga_plus_kw": round(float(bucket.get("max_snaga_plus_kw", 0.0) or 0.0), 4),
+        "max_snaga_minus_kw": round(float(bucket.get("max_snaga_minus_kw", 0.0) or 0.0), 4),
         "razlika_plus_minus_kwh": round(potrosnja_kwh - proizvodnja_kwh, 3),
         **obracun,
         "izvori": izvori,
@@ -471,6 +473,8 @@ def read_xlsx_by_month(folder: str) -> dict[str, dict]:
                 "p_nt": 0.0,
                 "g_vt": 0.0,
                 "g_nt": 0.0,
+                "max_snaga_plus_kw": 0.0,
+                "max_snaga_minus_kw": 0.0,
                 "zadnji_datum": None,
                 "file_sums": {},
             }
@@ -486,6 +490,7 @@ def read_xlsx_by_month(folder: str) -> dict[str, dict]:
             row_str = [str(c).strip() if c is not None else "" for c in row]
             if any("datum" in c.lower() for c in row_str) and any(
                 "energija" in c.lower()
+                or "snaga" in c.lower()
                 or "value" in c.lower()
                 or "vrijednost" in c.lower()
                 or "količina" in c.lower()
@@ -514,10 +519,11 @@ def read_xlsx_by_month(folder: str) -> dict[str, dict]:
                 ),
                 None,
             )
+        snaga_col = next((i for i, h in enumerate(headers) if "snaga" in h.lower()), None)
         datum_col = next((i for i, h in enumerate(headers) if "datum" in h.lower()), None)
         vrijeme_col = next((i for i, h in enumerate(headers) if "vrijeme" in h.lower()), None)
 
-        if val_col is None:
+        if val_col is None and snaga_col is None:
             continue
 
         fname = os.path.basename(path)
@@ -525,15 +531,16 @@ def read_xlsx_by_month(folder: str) -> dict[str, dict]:
         file_max_d: date | None = None
 
         for row in ws.iter_rows(min_row=header_row_idx + 1, values_only=True):
-            if not row or val_col >= len(row):
+            if not row:
                 continue
-            val = parse_number(row[val_col])
+            val = parse_number(row[val_col]) if (val_col is not None and val_col < len(row)) else 0.0
+            snaga_val = parse_number(row[snaga_col]) if (snaga_col is not None and snaga_col < len(row)) else 0.0
             raw_datum = row[datum_col] if datum_col is not None and datum_col < len(row) else None
             raw_vrijeme = row[vrijeme_col] if vrijeme_col is not None and vrijeme_col < len(row) else None
             dt = _parse_datum_time(raw_datum, raw_vrijeme)
 
             if dt is None:
-                if val != 0.0 and unrecognized_logged < 3:
+                if (val != 0.0 or snaga_val != 0.0) and unrecognized_logged < 3:
                     print("NEPREPOZNAT DATUM:", repr(raw_datum), repr(raw_vrijeme), "datoteka:", fname)
                     unrecognized_logged += 1
                 continue
@@ -544,7 +551,7 @@ def read_xlsx_by_month(folder: str) -> dict[str, dict]:
             if file_max_d is None or d > file_max_d:
                 file_max_d = d
 
-            if val == 0.0:
+            if val == 0.0 and snaga_val == 0.0:
                 continue
 
             ym = f"{d.year:04d}-{d.month:02d}"
@@ -558,28 +565,36 @@ def read_xlsx_by_month(folder: str) -> dict[str, dict]:
                 else "NEPOZNATO"
             )
             tarifa = _odredi_tarifu(obis, dt)
-
-            f_key = (fname, obis, tarifa)
-            if f_key not in b["file_sums"]:
-                b["file_sums"][f_key] = {"kwh": 0.0, "count": 0}
-            b["file_sums"][f_key]["kwh"] += val
-            b["file_sums"][f_key]["count"] += 1
-
             is_minus = (
                 ("A-" in obis.upper())
                 or ("P-" in obis.upper())
                 or ("minus" in fname.lower())
             )
+
             if is_minus:
-                if tarifa == "NT":
-                    b["g_nt"] += val
-                else:
-                    b["g_vt"] += val
+                if snaga_val > b["max_snaga_minus_kw"]:
+                    b["max_snaga_minus_kw"] = snaga_val
             else:
-                if tarifa == "NT":
-                    b["p_nt"] += val
+                if snaga_val > b["max_snaga_plus_kw"]:
+                    b["max_snaga_plus_kw"] = snaga_val
+
+            if val != 0.0:
+                f_key = (fname, obis, tarifa)
+                if f_key not in b["file_sums"]:
+                    b["file_sums"][f_key] = {"kwh": 0.0, "count": 0}
+                b["file_sums"][f_key]["kwh"] += val
+                b["file_sums"][f_key]["count"] += 1
+
+                if is_minus:
+                    if tarifa == "NT":
+                        b["g_nt"] += val
+                    else:
+                        b["g_vt"] += val
                 else:
-                    b["p_vt"] += val
+                    if tarifa == "NT":
+                        b["p_nt"] += val
+                    else:
+                        b["p_vt"] += val
 
         print(f"Datoteka {fname}: raspon datuma {file_min_d} .. {file_max_d}")
 
@@ -587,7 +602,7 @@ def read_xlsx_by_month(folder: str) -> dict[str, dict]:
 
 
 def _azuriraj_kalendar_arhivu(folder: str) -> dict:
-    """Učita kalendar_arhiva.json i ažurira satne (0-23) i dnevne vrijednosti iz .xlsx datoteka."""
+    """Učita kalendar_arhiva.json i ažurira satne (0-23) i dnevne vrijednosti (energija i snaga) iz .xlsx datoteka."""
     arhiva: dict = {}
     if os.path.exists(ARCHIVE_FILE):
         try:
@@ -599,7 +614,8 @@ def _azuriraj_kalendar_arhivu(folder: str) -> dict:
             arhiva = {}
 
     files = glob.glob(os.path.join(folder, "*.xlsx"))
-    interval_map: dict[tuple[str, str, str], float] = {}
+    interval_energy_map: dict[tuple[str, str, str], float] = {}
+    interval_power_map: dict[tuple[str, str, str], float] = {}
 
     for path in sorted(files):
         wb = load_workbook(path, data_only=True)
@@ -611,6 +627,7 @@ def _azuriraj_kalendar_arhivu(folder: str) -> dict:
             row_str = [str(c).strip() if c is not None else "" for c in row]
             if any("datum" in c.lower() for c in row_str) and any(
                 "energija" in c.lower()
+                or "snaga" in c.lower()
                 or "value" in c.lower()
                 or "vrijednost" in c.lower()
                 or "količina" in c.lower()
@@ -639,17 +656,19 @@ def _azuriraj_kalendar_arhivu(folder: str) -> dict:
                 ),
                 None,
             )
+        snaga_col = next((i for i, h in enumerate(headers) if "snaga" in h.lower()), None)
         datum_col = next((i for i, h in enumerate(headers) if "datum" in h.lower()), None)
         vrijeme_col = next((i for i, h in enumerate(headers) if "vrijeme" in h.lower()), None)
 
-        if val_col is None:
+        if val_col is None and snaga_col is None:
             continue
 
         fname = os.path.basename(path)
         for row in ws.iter_rows(min_row=header_row_idx + 1, values_only=True):
-            if not row or val_col >= len(row):
+            if not row:
                 continue
-            val = parse_number(row[val_col])
+            val = parse_number(row[val_col]) if (val_col is not None and val_col < len(row)) else 0.0
+            snaga_val = parse_number(row[snaga_col]) if (snaga_col is not None and snaga_col < len(row)) else 0.0
             raw_datum = row[datum_col] if datum_col is not None and datum_col < len(row) else None
             raw_vrijeme = row[vrijeme_col] if vrijeme_col is not None and vrijeme_col < len(row) else None
             dt = _parse_datum_time(raw_datum, raw_vrijeme)
@@ -670,10 +689,13 @@ def _azuriraj_kalendar_arhivu(folder: str) -> dict:
 
             d, hour_idx = _normaliziraj_interval_dt(dt)
             v_key = f"{dt.hour:02d}:{dt.minute:02d}:{dt.second:02d}"
-            interval_map[(d.isoformat(), smjer, f"{v_key}_{hour_idx}")] = val
+            key = (d.isoformat(), smjer, f"{v_key}_{hour_idx}")
+            interval_energy_map[key] = val
+            interval_power_map[key] = max(interval_power_map.get(key, 0.0), snaga_val)
 
     dnevni_satni: dict[str, dict] = {}
-    for (d_iso, smjer, slot_key), val in interval_map.items():
+    all_keys = set(interval_energy_map.keys()) | set(interval_power_map.keys())
+    for (d_iso, smjer, slot_key) in all_keys:
         hour_idx = int(slot_key.rsplit("_", 1)[1])
         rec = dnevni_satni.setdefault(
             d_iso,
@@ -682,23 +704,39 @@ def _azuriraj_kalendar_arhivu(folder: str) -> dict:
                 "p_plus_ukupno": 0.0,
                 "p_minus": [0.0] * 24,
                 "p_minus_ukupno": 0.0,
+                "snaga_plus": [0.0] * 24,
+                "snaga_minus": [0.0] * 24,
+                "max_snaga_plus_kw": 0.0,
+                "max_snaga_minus_kw": 0.0,
             },
         )
+        e_val = interval_energy_map.get((d_iso, smjer, slot_key), 0.0)
+        p_val = interval_power_map.get((d_iso, smjer, slot_key), 0.0)
         if smjer == "minus":
-            rec["p_minus"][hour_idx] += val
+            rec["p_minus"][hour_idx] += e_val
+            if p_val > rec["snaga_minus"][hour_idx]:
+                rec["snaga_minus"][hour_idx] = p_val
         else:
-            rec["p_plus"][hour_idx] += val
+            rec["p_plus"][hour_idx] += e_val
+            if p_val > rec["snaga_plus"][hour_idx]:
+                rec["snaga_plus"][hour_idx] = p_val
 
     for d_iso, rec in sorted(dnevni_satni.items()):
         p_sum_raw = sum(rec["p_plus"])
         m_sum_raw = sum(rec["p_minus"])
-        if d_iso.endswith("-01-01") and (p_sum_raw + m_sum_raw) == 0.0:
+        sp_max_raw = max(rec["snaga_plus"]) if rec["snaga_plus"] else 0.0
+        sm_max_raw = max(rec["snaga_minus"]) if rec["snaga_minus"] else 0.0
+        if d_iso.endswith("-01-01") and (p_sum_raw + m_sum_raw + sp_max_raw + sm_max_raw) == 0.0:
             continue
 
         rec["p_plus"] = [round(float(x), 4) for x in rec["p_plus"]]
         rec["p_minus"] = [round(float(x), 4) for x in rec["p_minus"]]
         rec["p_plus_ukupno"] = round(sum(rec["p_plus"]), 4)
         rec["p_minus_ukupno"] = round(sum(rec["p_minus"]), 4)
+        rec["snaga_plus"] = [round(float(x), 4) for x in rec["snaga_plus"]]
+        rec["snaga_minus"] = [round(float(x), 4) for x in rec["snaga_minus"]]
+        rec["max_snaga_plus_kw"] = round(max(rec["snaga_plus"]), 4)
+        rec["max_snaga_minus_kw"] = round(max(rec["snaga_minus"]), 4)
 
         y_s, m_s, d_s = d_iso.split("-")
         arhiva.setdefault(y_s, {}).setdefault(m_s, {})[d_s] = rec
@@ -734,6 +772,8 @@ def _odaberi_aktivni_mjesec(monthly_summaries: dict[str, dict], povijest: dict) 
                     "proizvodnja_kwh": round(g, 3),
                     "proizvodnja_vt_kwh": round(g, 3),
                     "proizvodnja_nt_kwh": 0.0,
+                    "max_snaga_plus_kw": round(float(st.get("max_snaga_plus_kw", 0.0) or 0.0), 4),
+                    "max_snaga_minus_kw": round(float(st.get("max_snaga_minus_kw", 0.0) or 0.0), 4),
                     "razlika_plus_minus_kwh": round(p - g, 3),
                     **obracun,
                     "izvori": [],
@@ -749,6 +789,8 @@ def _odaberi_aktivni_mjesec(monthly_summaries: dict[str, dict], povijest: dict) 
         "proizvodnja_kwh": 0.0,
         "proizvodnja_vt_kwh": 0.0,
         "proizvodnja_nt_kwh": 0.0,
+        "max_snaga_plus_kw": 0.0,
+        "max_snaga_minus_kw": 0.0,
         "razlika_plus_minus_kwh": 0.0,
         **_izracunaj_trosak(0.0, 0.0, 0.0, 0.0),
         "izvori": [],
@@ -843,10 +885,15 @@ def _azuriraj_povijest_i_saldo(monthly_summaries: dict[str, dict]) -> tuple[dict
             if (novi_p + novi_g) < (stari_p + stari_g) and novi_datum <= stari_datum:
                 continue
 
+        stari_sp = float(postojeci.get("max_snaga_plus_kw", 0.0) or 0.0) if isinstance(postojeci, dict) else 0.0
+        stari_sm = float(postojeci.get("max_snaga_minus_kw", 0.0) or 0.0) if isinstance(postojeci, dict) else 0.0
+
         povijest[ym] = {
             "zadnji_datum": m_sum["zadnji_datum"],
             "preuzeto_kwh": m_sum["potrosnja_kwh"],
             "predano_kwh": m_sum["proizvodnja_kwh"],
+            "max_snaga_plus_kw": round(max(stari_sp, float(m_sum.get("max_snaga_plus_kw", 0.0) or 0.0)), 4),
+            "max_snaga_minus_kw": round(max(stari_sm, float(m_sum.get("max_snaga_minus_kw", 0.0) or 0.0)), 4),
             "bilanca_eur": m_sum["bilanca_eur"],
             "trosak_eur": m_sum["ukupni_trosak_sa_pdv_eur"],
             "otkup_eur": m_sum["otkup_ukupno_eur"],
