@@ -304,4 +304,4 @@ def _izracunaj_trosak(potrosnja_vt: float, potrosnja_nt: float, proizvodnja_vt: 
 
     visak_vt = round(max(0.0, -diff_vt), 3)
     visak_nt = round(max(0.0, -diff_nt), 3)
-    visak_kwh = round(visak_vt
+    visak_kwh = round(visak_vt)
