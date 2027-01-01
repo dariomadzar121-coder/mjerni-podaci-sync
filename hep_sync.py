@@ -2,7 +2,7 @@ import glob
 import json
 import os
 import re
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from openpyxl import load_workbook
 from playwright.sync_api import sync_playwright
 
@@ -37,6 +37,16 @@ PDV_STOPA = 0.13
 # Limit preuzete energije (P+) po ciklusu (01.10. - 31.03. i 01.04. - 30.09.)
 LIMIT_CIKLU_PREUZETO_KWH = 3000.0
 POCETNI_CIKLU_PREUZETO_KWH: dict[str, float] = {}
+
+
+def _normaliziraj_interval_dt(dt: datetime) -> tuple[date, int]:
+    """Vraća (kalendarski_dan, sat_0_23); ponoćni 00:00:00 pripisuje prethodnom danu (sat 23)."""
+    if dt.hour == 0 and dt.minute == 0 and dt.second == 0:
+        return dt.date() - timedelta(days=1), 23
+
+    total_min = dt.hour * 60 + dt.minute
+    hour_idx = max(0, min(23, (total_min - 1) // 60))
+    return dt.date(), hour_idx
 
 
 def _wait_portal_settled(page, ms: int = 2000):
@@ -528,7 +538,7 @@ def read_xlsx_by_month(folder: str) -> dict[str, dict]:
                     unrecognized_logged += 1
                 continue
 
-            d = dt.date()
+            d, _ = _normaliziraj_interval_dt(dt)
             if file_min_d is None or d < file_min_d:
                 file_min_d = d
             if file_max_d is None or d > file_max_d:
@@ -658,13 +668,7 @@ def _azuriraj_kalendar_arhivu(folder: str) -> dict:
             )
             smjer = "minus" if is_minus else "plus"
 
-            total_min = dt.hour * 60 + dt.minute
-            if total_min == 0 and dt.second == 0:
-                hour_idx = 0
-            else:
-                hour_idx = max(0, min(23, (total_min - 1) // 60))
-
-            d = dt.date()
+            d, hour_idx = _normaliziraj_interval_dt(dt)
             v_key = f"{dt.hour:02d}:{dt.minute:02d}:{dt.second:02d}"
             interval_map[(d.isoformat(), smjer, f"{v_key}_{hour_idx}")] = val
 
