@@ -1,7 +1,7 @@
 {
   "omm": "900237175",
-  "mjesec": "2027-01",
-  "zadnji_datum": "2027-01-01",
+  "mjesec": "2027-02",
+  "zadnji_datum": "2027-02-01",
   "potrosnja_kwh": 0.0,
   "potrosnja_vt_kwh": 0.0,
   "potrosnja_nt_kwh": 0.0,
@@ -29,7 +29,7 @@
   "izvori": [],
   "pocetni_saldo_eur": 219.48,
   "saldo_od_mjeseca": "2026-12",
-  "ukupni_saldo_eur": 105.13,
+  "ukupni_saldo_eur": 101.78,
   "ciklus": {
     "id": "2026-10_2027-03",
     "naziv": "Zimski ciklus",
@@ -43,7 +43,7 @@
     "prekoracenje_kwh": 0.0,
     "postotak": 43.2,
     "postotak_bar": 43.2,
-    "preostalo_dana": 90,
+    "preostalo_dana": 59,
     "prekoraceno": false
   },
   "povijest_mjeseci": {
@@ -268,7 +268,17 @@
       "neto_kwh": 653.078
     },
     "2027-01": {
-      "zadnji_datum": "2027-01-01",
+      "zadnji_datum": "2027-01-31",
+      "preuzeto_kwh": 0.0,
+      "predano_kwh": 0.0,
+      "bilanca_eur": -3.35,
+      "trosak_eur": 3.35,
+      "otkup_eur": 0.0,
+      "visak_kwh": 0.0,
+      "neto_kwh": 0.0
+    },
+    "2027-02": {
+      "zadnji_datum": "2027-02-01",
       "preuzeto_kwh": 0.0,
       "predano_kwh": 0.0,
       "bilanca_eur": -3.35,
@@ -278,5 +288,5 @@
       "neto_kwh": 0.0
     }
   },
-  "azurirano_utc": "2027-01-01T09:28:00.445467+00:00"
+  "azurirano_utc": "2027-01-01T09:53:54.084191+00:00"
 }
