@@ -388,6 +388,23 @@
       margin-bottom: 10px;
       font-variant-numeric: tabular-nums;
     }
+    .mjesec-vrsna-banner {
+      display: none;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: var(--card-elevated);
+      border: 1px solid rgba(251, 191, 36, 0.28);
+      border-radius: 18px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      font-size: 0.86rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .mjesec-vrsna-banner.is-visible {
+      display: flex;
+    }
     .sat-trenutak-bar {
       display: none;
       flex-wrap: wrap;
@@ -404,6 +421,25 @@
     }
     .sat-trenutak-bar.is-visible {
       display: flex;
+    }
+    .snaga-graf-box {
+      display: none;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .snaga-graf-box.is-visible {
+      display: block;
+    }
+    .snaga-graf-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 0.88rem;
+      font-variant-numeric: tabular-nums;
     }
   </style>
 </head>
@@ -518,6 +554,11 @@
         </label>
       </div>
 
+      <div class="mjesec-vrsna-banner" id="mjesec-vrsna-banner">
+        <strong id="mjesec-vrsna-naslov" class="amber">Najveća vršna snaga mjeseca: —</strong>
+        <span id="mjesec-vrsna-detalj" style="color: #fde68a;">Preuzeto (P+): — · Predano (P-): —</span>
+      </div>
+
       <div class="arhiva-meta">
         <span id="arhiva-razina-info">Odaberi godinu za prikaz po mjesecima</span>
         <span id="arhiva-zbroj-info">Preuzeto (P+): 0,000 kWh · Predano (P-): 0,000 kWh</span>
@@ -531,6 +572,17 @@
       <div class="graf-scroll" id="arhiva-graf-scroll">
         <div class="graf-wrap" id="arhiva-graf-wrap">
           <canvas id="arhivaGraf"></canvas>
+        </div>
+      </div>
+
+      <!-- Dodatni graf vršne snage (kW) kad je odabran dan -->
+      <div class="snaga-graf-box" id="snaga-graf-box">
+        <div class="snaga-graf-header">
+          <strong id="snaga-graf-naslov" class="amber">Vršna snaga po satima (kW)</strong>
+          <span id="snaga-graf-max" style="color: var(--muted);">Vršni P+: — · Vršni P-: —</span>
+        </div>
+        <div class="graf-wrap" id="snaga-graf-wrap">
+          <canvas id="arhivaSnagaGraf"></canvas>
         </div>
       </div>
     </div>
@@ -609,6 +661,7 @@
     const prefersReducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let zadnjiPodaci = null;
     let arhivaChart = null;
+    let arhivaSnagaChart = null;
     let aktivniSatIndeks = null;
     let jeSatniMod = false;
     const brojcanikStanje = new WeakMap();
@@ -661,6 +714,12 @@
         minimumFractionDigits: 3,
         maximumFractionDigits: 3
       });
+    }
+    function fmtKw(v) {
+      return Number(v || 0).toLocaleString("hr-HR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 3
+      }) + " kW";
     }
     function fmtEur(v) {
       return Number(v || 0).toLocaleString("hr-HR", {
@@ -1027,18 +1086,65 @@
         `Zadnje ažuriranje: ${azurirano} · Otkupna cijena: ${r.cijenaOtkupa.toFixed(6)} €/kWh`;
     }
 
-    /* Funkcije za 3 padajuća izbornika (Godina -> Mjesec -> Dan) i graf */
+    /* Funkcije za 3 padajuća izbornika (Godina -> Mjesec -> Dan), vršnu snagu i grafove */
     function izracunajDanUkupno(rec) {
-      if (!rec) return { plus: 0, minus: 0 };
+      if (!rec) return { plus: 0, minus: 0, maxPlusKw: 0, maxMinusKw: 0 };
       const pArr = Array.isArray(rec.p_plus) ? rec.p_plus : [];
       const mArr = Array.isArray(rec.p_minus) ? rec.p_minus : [];
+      const spArr = Array.isArray(rec.snaga_plus) ? rec.snaga_plus : [];
+      const smArr = Array.isArray(rec.snaga_minus) ? rec.snaga_minus : [];
+
       const plus = rec.p_plus_ukupno !== undefined
         ? Number(rec.p_plus_ukupno || 0)
         : pArr.reduce((acc, v) => acc + Number(v || 0), 0);
       const minus = rec.p_minus_ukupno !== undefined
         ? Number(rec.p_minus_ukupno || 0)
         : mArr.reduce((acc, v) => acc + Number(v || 0), 0);
-      return { plus: +plus.toFixed(4), minus: +minus.toFixed(4) };
+
+      const maxPlusKw = rec.max_snaga_plus_kw !== undefined
+        ? Number(rec.max_snaga_plus_kw || 0)
+        : spArr.reduce((mx, v) => Math.max(mx, Number(v || 0)), 0);
+      const maxMinusKw = rec.max_snaga_minus_kw !== undefined
+        ? Number(rec.max_snaga_minus_kw || 0)
+        : smArr.reduce((mx, v) => Math.max(mx, Number(v || 0)), 0);
+
+      return {
+        plus: +plus.toFixed(4),
+        minus: +minus.toFixed(4),
+        maxPlusKw: +maxPlusKw.toFixed(4),
+        maxMinusKw: +maxMinusKw.toFixed(4)
+      };
+    }
+
+    function dohvatiMjesecnuVrsnuSnagu(g, m) {
+      const ym = `${g}-${m}`;
+      let maxPlus = 0;
+      let maxMinus = 0;
+
+      const pov = zadnjiPodaci && zadnjiPodaci.povijest_mjeseci && typeof zadnjiPodaci.povijest_mjeseci === "object"
+        ? zadnjiPodaci.povijest_mjeseci
+        : {};
+
+      if (pov[ym]) {
+        maxPlus = Math.max(maxPlus, Number(pov[ym].max_snaga_plus_kw ?? 0));
+        maxMinus = Math.max(maxMinus, Number(pov[ym].max_snaga_minus_kw ?? 0));
+      }
+      if (zadnjiPodaci && samoMjesec(zadnjiPodaci.mjesec) === ym) {
+        maxPlus = Math.max(maxPlus, Number(zadnjiPodaci.max_snaga_plus_kw ?? 0));
+        maxMinus = Math.max(maxMinus, Number(zadnjiPodaci.max_snaga_minus_kw ?? 0));
+      }
+
+      const daniObj = (kalendarArhiva[g] && kalendarArhiva[g][m]) || {};
+      for (const danKey of Object.keys(daniObj)) {
+        const u = izracunajDanUkupno(daniObj[danKey]);
+        maxPlus = Math.max(maxPlus, u.maxPlusKw);
+        maxMinus = Math.max(maxMinus, u.maxMinusKw);
+      }
+
+      return {
+        maxPlusKw: +maxPlus.toFixed(4),
+        maxMinusKw: +maxMinus.toFixed(4)
+      };
     }
 
     function resetMjesecIDanNaCrticu() {
@@ -1117,10 +1223,12 @@
       const label = arhivaChart.data.labels[clamped];
       const pVal = Number(arhivaChart.data.datasets[0]?.data?.[clamped] ?? 0);
       const mVal = Number(arhivaChart.data.datasets[1]?.data?.[clamped] ?? 0);
+      const spVal = Number(arhivaSnagaChart?.data?.datasets?.[0]?.data?.[clamped] ?? 0);
+      const smVal = Number(arhivaSnagaChart?.data?.datasets?.[1]?.data?.[clamped] ?? 0);
 
       document.getElementById("sat-trenutak-label").textContent = `Trenutak: ${label}`;
       document.getElementById("sat-trenutak-vrijednosti").textContent =
-        `Preuzeto (P+): ${fmtKwh(pVal)} kWh · Predano (P-): ${fmtKwh(mVal)} kWh`;
+        `Preuzeto (P+): ${fmtKwh(pVal)} kWh · Predano (P-): ${fmtKwh(mVal)} kWh · Vršna snaga: ${fmtKw(spVal)} (P-) ${fmtKw(smVal)}`;
 
       const activeElements = arhivaChart.data.datasets.map((_, dsIdx) => ({
         datasetIndex: dsIdx,
@@ -1131,13 +1239,22 @@
         arhivaChart.tooltip.setActiveElements(activeElements, { x: 0, y: 0 });
       }
       arhivaChart.draw();
+
+      if (arhivaSnagaChart) {
+        const snagaActive = arhivaSnagaChart.data.datasets.map((_, dsIdx) => ({
+          datasetIndex: dsIdx,
+          index: clamped
+        }));
+        arhivaSnagaChart.setActiveElements(snagaActive);
+        arhivaSnagaChart.draw();
+      }
     }
 
     function izracunajSatIzKoordinate(clientX) {
       if (!jeSatniMod || !arhivaChart) return null;
       const canvas = document.getElementById("arhivaGraf");
-      const { chartArea, scales } = arhivaChart;
-      if (!canvas || !chartArea || !scales || !scales.x) return null;
+      const { chartArea } = arhivaChart;
+      if (!canvas || !chartArea) return null;
 
       const rect = canvas.getBoundingClientRect();
       const x = clientX - rect.left;
@@ -1145,6 +1262,103 @@
       const ratio = (clampedX - chartArea.left) / Math.max(1, chartArea.right - chartArea.left);
       const count = arhivaChart.data.labels.length;
       return Math.max(0, Math.min(count - 1, Math.round(ratio * (count - 1))));
+    }
+
+    function iscrtajDnevniSnagaGraf(labels, snagaPlusArr, snagaMinusArr, danLabel) {
+      const box = document.getElementById("snaga-graf-box");
+      const wrap = document.getElementById("snaga-graf-wrap");
+      const naslov = document.getElementById("snaga-graf-naslov");
+      const maxEl = document.getElementById("snaga-graf-max");
+      const canvas = document.getElementById("arhivaSnagaGraf");
+
+      box.classList.add("is-visible");
+      naslov.textContent = `Vršna snaga po satima (kW) — ${danLabel}`;
+
+      const maxP = snagaPlusArr.reduce((mx, v) => Math.max(mx, Number(v || 0)), 0);
+      const maxM = snagaMinusArr.reduce((mx, v) => Math.max(mx, Number(v || 0)), 0);
+      maxEl.textContent = `Najveća snaga (P+): ${fmtKw(maxP)} · Predaja (P-): ${fmtKw(maxM)}`;
+
+      const scrollBox = document.getElementById("arhiva-graf-scroll");
+      const containerWidth = scrollBox ? scrollBox.clientWidth : 680;
+      if (wrap) {
+        wrap.style.width = `${containerWidth}px`;
+      }
+
+      if (arhivaSnagaChart) {
+        arhivaSnagaChart.destroy();
+      }
+
+      arhivaSnagaChart = new Chart(canvas.getContext("2d"), {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "Vršna snaga P+ (kW)",
+              data: snagaPlusArr,
+              borderColor: "#fbbf24",
+              backgroundColor: "rgba(251, 191, 36, 0.16)",
+              fill: true,
+              tension: 0.3,
+              borderWidth: 2.5,
+              pointRadius: 2.5,
+              pointHoverRadius: 6
+            },
+            {
+              label: "Vršna snaga P- (kW)",
+              data: snagaMinusArr,
+              borderColor: "#34d399",
+              backgroundColor: "rgba(52, 211, 153, 0.12)",
+              fill: false,
+              tension: 0.3,
+              borderWidth: 2,
+              pointRadius: 2,
+              pointHoverRadius: 5
+            }
+          ]
+        },
+        plugins: [satnaVodlicaPlugin],
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: "index",
+            intersect: false
+          },
+          layout: {
+            padding: { left: 6, right: 6 }
+          },
+          animation: false,
+          scales: {
+            x: {
+              ticks: {
+                color: "#cbd5e1",
+                autoSkip: true,
+                maxTicksLimit: 8,
+                maxRotation: 0,
+                minRotation: 0
+              },
+              grid: { color: "rgba(255, 255, 255, 0.06)" }
+            },
+            y: {
+              beginAtZero: true,
+              ticks: {
+                color: "#cbd5e1",
+                callback: v => `${v} kW`
+              },
+              grid: { color: "rgba(255, 255, 255, 0.08)" }
+            }
+          },
+          plugins: {
+            legend: {
+              labels: { color: "#f7f8fa" }
+            },
+            tooltip: {
+              enabled: true
+            }
+          }
+        }
+      });
     }
 
     function iscrtajArhivaGraf() {
@@ -1156,22 +1370,41 @@
       const razinaEl = document.getElementById("arhiva-razina-info");
       const zbrojEl = document.getElementById("arhiva-zbroj-info");
       const satBarEl = document.getElementById("sat-trenutak-bar");
+      const mjesecBannerEl = document.getElementById("mjesec-vrsna-banner");
+      const snagaBoxEl = document.getElementById("snaga-graf-box");
       const scrollBox = document.getElementById("arhiva-graf-scroll");
       const wrapBox = document.getElementById("arhiva-graf-wrap");
 
       let labels = [];
       let preuzetoSeries = [];
       let predanoSeries = [];
+      let vrsnaSnagaSeries = [];
       let sirinaPoStupcu = 68;
       jeSatniMod = false;
       aktivniSatIndeks = null;
+
+      if (g && m) {
+        const mjSnaga = dohvatiMjesecnuVrsnuSnagu(g, m);
+        mjesecBannerEl.classList.add("is-visible");
+        document.getElementById("mjesec-vrsna-naslov").textContent =
+          `Najveća vršna snaga (${m}.${g}.): ${fmtKw(mjSnaga.maxPlusKw)}`;
+        document.getElementById("mjesec-vrsna-detalj").textContent =
+          `Preuzeto (P+): ${fmtKw(mjSnaga.maxPlusKw)} · Predano (P-): ${fmtKw(mjSnaga.maxMinusKw)}`;
+      } else {
+        mjesecBannerEl.classList.remove("is-visible");
+      }
 
       if (!g || !kalendarArhiva[g]) {
         naslovEl.textContent = "Graf pretrage (Godina → Mjesec → Dan)";
         razinaEl.textContent = "Odaberi godinu za prikaz po mjesecima";
         zbrojEl.textContent = "Preuzeto (P+): 0,000 kWh · Predano (P-): 0,000 kWh";
         satBarEl.classList.remove("is-visible");
+        snagaBoxEl.classList.remove("is-visible");
         wrapBox.classList.remove("is-scrubbing");
+        if (arhivaSnagaChart) {
+          arhivaSnagaChart.destroy();
+          arhivaSnagaChart = null;
+        }
       } else if (g && m && d) {
         jeSatniMod = true;
         naslovEl.textContent = `Potrošnja i proizvodnja po satima — ${d}.${m}.${g}.`;
@@ -1183,18 +1416,31 @@
         const danZapis = (kalendarArhiva[g][m] && kalendarArhiva[g][m][d]) || {};
         const pArr = Array.isArray(danZapis.p_plus) ? danZapis.p_plus : Array(24).fill(0);
         const mArr = Array.isArray(danZapis.p_minus) ? danZapis.p_minus : Array(24).fill(0);
+        const spArr = Array.isArray(danZapis.snaga_plus) ? danZapis.snaga_plus : Array(24).fill(0);
+        const smArr = Array.isArray(danZapis.snaga_minus) ? danZapis.snaga_minus : Array(24).fill(0);
 
+        const snagaPlusSat = [];
+        const snagaMinusSat = [];
         for (let h = 0; h < 24; h++) {
           labels.push(`${String(h).padStart(2, "0")}:00`);
           preuzetoSeries.push(Number(pArr[h] ?? 0));
           predanoSeries.push(Number(mArr[h] ?? 0));
+          snagaPlusSat.push(Number(spArr[h] ?? 0));
+          snagaMinusSat.push(Number(smArr[h] ?? 0));
         }
+
+        iscrtajDnevniSnagaGraf(labels, snagaPlusSat, snagaMinusSat, `${d}.${m}.${g}.`);
       } else if (g && m) {
         naslovEl.textContent = `Potrošnja i proizvodnja po danima — ${m}.${g}.`;
         razinaEl.textContent = `Odabrano: ${m}.${g}. (po danima · Dan: —)`;
         sirinaPoStupcu = 44;
         satBarEl.classList.remove("is-visible");
+        snagaBoxEl.classList.remove("is-visible");
         wrapBox.classList.remove("is-scrubbing");
+        if (arhivaSnagaChart) {
+          arhivaSnagaChart.destroy();
+          arhivaSnagaChart = null;
+        }
 
         const daniObj = (kalendarArhiva[g] && kalendarArhiva[g][m]) || {};
         const dani = Object.keys(daniObj).sort();
@@ -1203,13 +1449,19 @@
           labels.push(`${dn}.`);
           preuzetoSeries.push(+u.plus.toFixed(3));
           predanoSeries.push(+u.minus.toFixed(3));
+          vrsnaSnagaSeries.push(+u.maxPlusKw.toFixed(3));
         }
       } else {
-        naslovEl.textContent = `Potrošnja i proizvodnja po mjesecima — ${g}. godina`;
+        naslovEl.textContent = `Potrošnja, proizvodnja i vršna snaga po mjesecima — ${g}. godina`;
         razinaEl.textContent = `Odabrano: ${g}. godina (po mjesecima · Mjesec: — · Dan: —)`;
-        sirinaPoStupcu = 68;
+        sirinaPoStupcu = 76;
         satBarEl.classList.remove("is-visible");
+        snagaBoxEl.classList.remove("is-visible");
         wrapBox.classList.remove("is-scrubbing");
+        if (arhivaSnagaChart) {
+          arhivaSnagaChart.destroy();
+          arhivaSnagaChart = null;
+        }
 
         const mjeseci = Object.keys(kalendarArhiva[g]).sort();
         for (const mj of mjeseci) {
@@ -1221,9 +1473,11 @@
             mP += u.plus;
             mM += u.minus;
           }
+          const mjSnaga = dohvatiMjesecnuVrsnuSnagu(g, mj);
           labels.push(`${mj}.${g}.`);
           preuzetoSeries.push(+mP.toFixed(3));
           predanoSeries.push(+mM.toFixed(3));
+          vrsnaSnagaSeries.push(+mjSnaga.maxPlusKw.toFixed(3));
         }
       }
 
@@ -1245,6 +1499,7 @@
         arhivaChart.destroy();
       }
 
+      const imaSnagaStupac = !jeSatniMod && vrsnaSnagaSeries.length > 0;
       const datasets = jeSatniMod
         ? [
             {
@@ -1282,7 +1537,15 @@
               data: predanoSeries,
               backgroundColor: "#34d399",
               borderRadius: 8
-            }
+            },
+            ...(imaSnagaStupac
+              ? [{
+                  label: "Vršna snaga (kW)",
+                  data: vrsnaSnagaSeries,
+                  backgroundColor: "#fbbf24",
+                  borderRadius: 8
+                }]
+              : [])
           ];
 
       arhivaChart = new Chart(ctx, {
