@@ -56,7 +56,7 @@ def _find_download_button(page):
     )
 
 
-def _click_p_minus_and_download(page):
+def _click_p_minus_and_download(page, suffix: str = ""):
     dropdown = page.locator("ng-select").filter(has_text="P+").last
     if dropdown.count() == 0:
         dropdown = page.locator("ng-select").filter(has_text="P-").last
@@ -93,12 +93,53 @@ def _click_p_minus_and_download(page):
     with page.expect_download(timeout=25000) as dl2_info:
         btn.click()
     dl2 = dl2_info.value
-    dl2.save_as(os.path.join(DOWNLOAD_DIR, "proizvodnja_P_minus.xlsx"))
-    print("Skinuto P-:", dl2.suggested_filename)
+    fname = f"proizvodnja_P_minus{suffix}.xlsx"
+    dl2.save_as(os.path.join(DOWNLOAD_DIR, fname))
+    print(f"Skinuto P-{suffix}:", dl2.suggested_filename)
+
+
+def _try_select_previous_month(page) -> bool:
+    """Pokuša odabrati prethodni mjesec u ng-selectu ako postoji izbor mjeseca/godine."""
+    today = datetime.now(timezone.utc).date()
+    prev_y, prev_m = (today.year - 1, 12) if today.month == 1 else (today.year, today.month - 1)
+    targets = [f"{prev_m:02d}.{prev_y}", f"{prev_m}/{prev_y}", f"{prev_y}-{prev_m:02d}"]
+
+    selects = page.locator("ng-select")
+    for i in range(selects.count()):
+        dd = selects.nth(i)
+        txt = (dd.inner_text() or "").strip()
+        if "P+" in txt or "P-" in txt:
+            continue
+        if re.search(r"\b\d{1,2}[./-]\d{4}\b|\b\d{4}-\d{2}\b", txt):
+            try:
+                dd.scroll_into_view_if_needed(timeout=3000)
+                dd.click(timeout=5000)
+                page.wait_for_timeout(500)
+                for t in targets:
+                    opt = page.locator(".ng-dropdown-panel .ng-option, [role='option'], .ng-option").filter(has_text=t).first
+                    if opt.count() > 0:
+                        opt.click(timeout=5000)
+                        page.wait_for_timeout(3000)
+                        try:
+                            page.wait_for_load_state("networkidle", timeout=8000)
+                        except Exception:
+                            pass
+                        print("Odabran prethodni mjesec na portalu:", t)
+                        return True
+                page.keyboard.press("Escape")
+            except Exception:
+                pass
+    return False
 
 
 def download_hep_files(user: str, password: str, omm: str):
     os.makedirs(DOWNLOAD_DIR, exist_ok=True)
+    for old_f in glob.glob(os.path.join(DOWNLOAD_DIR, "*.xlsx")):
+        try:
+            os.remove(old_f)
+        except Exception:
+            pass
+
     target_omm = omm.strip().lstrip("0")
 
     with sync_playwright() as p:
@@ -123,6 +164,7 @@ def download_hep_files(user: str, password: str, omm: str):
             except Exception:
                 pass
 
+        # 1) Zadani pogled na portalu
         download_btn = _find_download_button(page)
         download_btn.wait_for(state="visible", timeout=15000)
         with page.expect_download(timeout=25000) as dl1_info:
@@ -135,6 +177,28 @@ def download_hep_files(user: str, password: str, omm: str):
             _click_p_minus_and_download(page)
         except Exception as e:
             print("Napomena kod P-:", e)
+
+        # 2) Ako je portal otvorio tekući mjesec (npr. 01.2027), pokušaj skinuti i prethodni mjesec (npr. 12.2026)
+        if "01.2027" in (dl1.suggested_filename or "") and _try_select_previous_month(page):
+            try:
+                # Vrati na P+ za prethodni mjesec
+                dd = page.locator("ng-select").filter(has_text="P-").last
+                if dd.count() > 0:
+                    dd.click(timeout=5000)
+                    page.wait_for_timeout(400)
+                    opt_p = page.locator(".ng-dropdown-panel .ng-option, [role='option'], .ng-option").filter(has_text="P+").first
+                    if opt_p.count() > 0:
+                        opt_p.click(timeout=5000)
+                        page.wait_for_timeout(2500)
+                btn_prev = _find_download_button(page)
+                with page.expect_download(timeout=25000) as dl_prev_info:
+                    btn_prev.click()
+                dl_prev = dl_prev_info.value
+                dl_prev.save_as(os.path.join(DOWNLOAD_DIR, "potrosnja_P_plus_prev.xlsx"))
+                print("Skinuto P+ (prethodni mjesec):", dl_prev.suggested_filename)
+                _click_p_minus_and_download(page, suffix="_prev")
+            except Exception as e:
+                print("Napomena kod prethodnog mjeseca:", e)
 
         browser.close()
 
@@ -460,14 +524,14 @@ def read_xlsx_by_month(folder: str) -> dict[str, dict]:
                     unrecognized_logged += 1
                 continue
 
+            if val == 0.0:
+                continue
+
             d = dt.date()
             ym = f"{d.year:04d}-{d.month:02d}"
             b = ensure_bucket(ym)
             if b["zadnji_datum"] is None or d > b["zadnji_datum"]:
                 b["zadnji_datum"] = d
-
-            if val == 0.0:
-                continue
 
             obis = (
                 str(row[obis_col]).strip()
@@ -501,26 +565,7 @@ def read_xlsx_by_month(folder: str) -> dict[str, dict]:
     return {ym: _napravi_mjesecni_summary(ym, buckets[ym]) for ym in sorted(buckets.keys())}
 
 
-def _odaberi_aktivni_mjesec(monthly_summaries: dict[str, dict]) -> dict:
-    if not monthly_summaries:
-        today_str = datetime.now(timezone.utc).date().isoformat()
-        ym_now = today_str[:7]
-        return {
-            "mjesec": ym_now,
-            "zadnji_datum": today_str,
-            "potrosnja_kwh": 0.0,
-            "potrosnja_vt_kwh": 0.0,
-            "potrosnja_nt_kwh": 0.0,
-            "proizvodnja_kwh": 0.0,
-            "proizvodnja_vt_kwh": 0.0,
-            "proizvodnja_nt_kwh": 0.0,
-            "razlika_plus_minus_kwh": 0.0,
-            **_izracunaj_trosak(0.0, 0.0, 0.0, 0.0),
-            "izvori": [],
-        }
-
-    # Ako najnoviji mjesec u izvozu ima samo zanemariv/nulti promet (npr. 1. dan u mjesecu),
-    # zadrži zadnji mjesec sa stvarnim kWh zapisima kao glavni prikaz dok novi mjesec ne zaživi.
+def _odaberi_aktivni_mjesec(monthly_summaries: dict[str, dict], povijest: dict) -> dict:
     mjeseci_sa_prometom = [
         ym
         for ym in sorted(monthly_summaries.keys())
@@ -529,15 +574,42 @@ def _odaberi_aktivni_mjesec(monthly_summaries: dict[str, dict]) -> dict:
     if mjeseci_sa_prometom:
         return monthly_summaries[mjeseci_sa_prometom[-1]]
 
-    mjeseci_bilo_sto = [
-        ym
-        for ym in sorted(monthly_summaries.keys())
-        if (monthly_summaries[ym]["potrosnja_kwh"] + monthly_summaries[ym]["proizvodnja_kwh"]) > 0.0
-    ]
-    if mjeseci_bilo_sto:
-        return monthly_summaries[mjeseci_bilo_sto[-1]]
+    # Ako u aktualnom izvozu nema mjeseca sa stvarnim prometom, vrati zadnji mjesec iz povijesti koji ima promet
+    for k in reversed(sorted(povijest.keys())):
+        st = povijest[k]
+        if isinstance(st, dict):
+            p = float(st.get("preuzeto_kwh", 0.0) or 0.0)
+            g = float(st.get("predano_kwh", 0.0) or 0.0)
+            if (p + g) > 0.0:
+                obracun = _izracunaj_trosak(p, 0.0, g, 0.0)
+                return {
+                    "mjesec": str(k),
+                    "zadnji_datum": str(st.get("zadnji_datum") or datetime.now(timezone.utc).date().isoformat()),
+                    "potrosnja_kwh": round(p, 3),
+                    "potrosnja_vt_kwh": round(p, 3),
+                    "potrosnja_nt_kwh": 0.0,
+                    "proizvodnja_kwh": round(g, 3),
+                    "proizvodnja_vt_kwh": round(g, 3),
+                    "proizvodnja_nt_kwh": 0.0,
+                    "razlika_plus_minus_kwh": round(p - g, 3),
+                    **obracun,
+                    "izvori": [],
+                }
 
-    return monthly_summaries[sorted(monthly_summaries.keys())[-1]]
+    today_str = datetime.now(timezone.utc).date().isoformat()
+    return {
+        "mjesec": today_str[:7],
+        "zadnji_datum": today_str,
+        "potrosnja_kwh": 0.0,
+        "potrosnja_vt_kwh": 0.0,
+        "potrosnja_nt_kwh": 0.0,
+        "proizvodnja_kwh": 0.0,
+        "proizvodnja_vt_kwh": 0.0,
+        "proizvodnja_nt_kwh": 0.0,
+        "razlika_plus_minus_kwh": 0.0,
+        **_izracunaj_trosak(0.0, 0.0, 0.0, 0.0),
+        "izvori": [],
+    }
 
 
 def _izracunaj_ciklus(ref_date: date, povijest: dict) -> dict:
@@ -613,20 +685,20 @@ def _azuriraj_povijest_i_saldo(monthly_summaries: dict[str, dict]) -> tuple[dict
         except Exception:
             povijest = {}
 
+    # Očisti eventualne prazne mjesece (0.0 kWh) koji su nastali iz praznih redaka
+    for k in [k for k, v in povijest.items() if isinstance(v, dict)]:
+        p_old = float(povijest[k].get("preuzeto_kwh", 0.0) or 0.0)
+        g_old = float(povijest[k].get("predano_kwh", 0.0) or 0.0)
+        if (p_old + g_old) == 0.0 and str(k) >= "2027-01":
+            del povijest[k]
+
     for ym, m_sum in sorted(monthly_summaries.items()):
         novi_p = float(m_sum["potrosnja_kwh"])
         novi_g = float(m_sum["proizvodnja_kwh"])
+        if (novi_p + novi_g) == 0.0:
+            continue
+
         postojeci = povijest.get(ym)
-
-        # Nemoj upisivati potpuno prazan mjesec ako već postoji zapis s podacima
-        if (novi_p + novi_g) == 0.0 and isinstance(postojeci, dict):
-            stari_p = float(postojeci.get("preuzeto_kwh", 0.0) or 0.0)
-            stari_g = float(postojeci.get("predano_kwh", 0.0) or 0.0)
-            if (stari_p + stari_g) > 0.0:
-                continue
-
-        # Ako u povijesti već postoji veći/potpuniji zbroj za taj mjesec (npr. zbog djelomičnog izvoza),
-        # zadrži potpuniji zapis osim ako je datum noviji i zbroj veći.
         if isinstance(postojeci, dict):
             stari_p = float(postojeci.get("preuzeto_kwh", 0.0) or 0.0)
             stari_g = float(postojeci.get("predano_kwh", 0.0) or 0.0)
@@ -669,8 +741,8 @@ def main():
 
     download_hep_files(user, password, omm)
     monthly_summaries = read_xlsx_by_month(DOWNLOAD_DIR)
-    active_summary = _odaberi_aktivni_mjesec(monthly_summaries)
     povijest, ukupni_saldo = _azuriraj_povijest_i_saldo(monthly_summaries)
+    active_summary = _odaberi_aktivni_mjesec(monthly_summaries, povijest)
 
     ref_date = date.fromisoformat(active_summary["zadnji_datum"])
     ciklus_info = _izracunaj_ciklus(ref_date, povijest)
