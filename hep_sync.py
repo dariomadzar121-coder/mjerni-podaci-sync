@@ -136,6 +136,8 @@ def download_hep_files(user: str, password: str, omm: str):
         except Exception as e:
             print("Napomena kod P-:", e)
 
+        browser.close()
+
 
 def parse_number(val) -> float:
     if val is None:
@@ -345,15 +347,59 @@ def _izracunaj_trosak(potrosnja_vt: float, potrosnja_nt: float, proizvodnja_vt: 
     }
 
 
-def read_xlsx_files(folder: str):
+def _napravi_mjesecni_summary(ym: str, bucket: dict) -> dict:
+    p_vt = round(bucket["p_vt"], 3)
+    p_nt = round(bucket["p_nt"], 3)
+    g_vt = round(bucket["g_vt"], 3)
+    g_nt = round(bucket["g_nt"], 3)
+
+    potrosnja_kwh = round(p_vt + p_nt, 3)
+    proizvodnja_kwh = round(g_vt + g_nt, 3)
+    obracun = _izracunaj_trosak(p_vt, p_nt, g_vt, g_nt)
+    ref_d = bucket["zadnji_datum"] or datetime.now(timezone.utc).date()
+
+    izvori = [
+        {
+            "datoteka": f_name,
+            "obis": obis_s,
+            "tarifa": tar_s,
+            "kwh": round(st["kwh"], 3),
+            "zapisa": st["count"],
+        }
+        for (f_name, obis_s, tar_s), st in sorted(bucket["file_sums"].items())
+    ]
+
+    return {
+        "mjesec": ym,
+        "zadnji_datum": ref_d.isoformat(),
+        "potrosnja_kwh": potrosnja_kwh,
+        "potrosnja_vt_kwh": p_vt,
+        "potrosnja_nt_kwh": p_nt,
+        "proizvodnja_kwh": proizvodnja_kwh,
+        "proizvodnja_vt_kwh": g_vt,
+        "proizvodnja_nt_kwh": g_nt,
+        "razlika_plus_minus_kwh": round(potrosnja_kwh - proizvodnja_kwh, 3),
+        **obracun,
+        "izvori": izvori,
+    }
+
+
+def read_xlsx_by_month(folder: str) -> dict[str, dict]:
     files = glob.glob(os.path.join(folder, "*.xlsx"))
-    potrosnja_vt = 0.0
-    potrosnja_nt = 0.0
-    proizvodnja_vt = 0.0
-    proizvodnja_nt = 0.0
-    datoteke_info = []
+    buckets: dict[str, dict] = {}
     unrecognized_logged = 0
-    zadnji_datum: date | None = None
+
+    def ensure_bucket(ym: str) -> dict:
+        if ym not in buckets:
+            buckets[ym] = {
+                "p_vt": 0.0,
+                "p_nt": 0.0,
+                "g_vt": 0.0,
+                "g_nt": 0.0,
+                "zadnji_datum": None,
+                "file_sums": {},
+            }
+        return buckets[ym]
 
     for path in sorted(files):
         wb = load_workbook(path, data_only=True)
@@ -399,11 +445,27 @@ def read_xlsx_files(folder: str):
         if val_col is None:
             continue
 
-        file_sums = {}
+        fname = os.path.basename(path)
         for row in ws.iter_rows(min_row=header_row_idx + 1, values_only=True):
             if not row or val_col >= len(row):
                 continue
             val = parse_number(row[val_col])
+            raw_datum = row[datum_col] if datum_col is not None and datum_col < len(row) else None
+            raw_vrijeme = row[vrijeme_col] if vrijeme_col is not None and vrijeme_col < len(row) else None
+            dt = _parse_datum_time(raw_datum, raw_vrijeme)
+
+            if dt is None:
+                if val != 0.0 and unrecognized_logged < 3:
+                    print("NEPREPOZNAT DATUM:", repr(raw_datum), repr(raw_vrijeme), "datoteka:", fname)
+                    unrecognized_logged += 1
+                continue
+
+            d = dt.date()
+            ym = f"{d.year:04d}-{d.month:02d}"
+            b = ensure_bucket(ym)
+            if b["zadnji_datum"] is None or d > b["zadnji_datum"]:
+                b["zadnji_datum"] = d
+
             if val == 0.0:
                 continue
 
@@ -412,71 +474,70 @@ def read_xlsx_files(folder: str):
                 if obis_col is not None and obis_col < len(row) and row[obis_col]
                 else "NEPOZNATO"
             )
-            raw_datum = row[datum_col] if datum_col is not None and datum_col < len(row) else None
-            raw_vrijeme = row[vrijeme_col] if vrijeme_col is not None and vrijeme_col < len(row) else None
-            dt = _parse_datum_time(raw_datum, raw_vrijeme)
-
-            if dt is not None:
-                if zadnji_datum is None or dt.date() > zadnji_datum:
-                    zadnji_datum = dt.date()
-            elif unrecognized_logged < 3:
-                print("NEPREPOZNAT DATUM:", repr(raw_datum), repr(raw_vrijeme), "datoteka:", os.path.basename(path))
-                unrecognized_logged += 1
-
             tarifa = _odredi_tarifu(obis, dt)
-            key = (obis, tarifa)
-            if key not in file_sums:
-                file_sums[key] = {"kwh": 0.0, "count": 0}
-            file_sums[key]["kwh"] += val
-            file_sums[key]["count"] += 1
+
+            f_key = (fname, obis, tarifa)
+            if f_key not in b["file_sums"]:
+                b["file_sums"][f_key] = {"kwh": 0.0, "count": 0}
+            b["file_sums"][f_key]["kwh"] += val
+            b["file_sums"][f_key]["count"] += 1
 
             is_minus = (
                 ("A-" in obis.upper())
                 or ("P-" in obis.upper())
-                or ("minus" in os.path.basename(path).lower())
+                or ("minus" in fname.lower())
             )
             if is_minus:
                 if tarifa == "NT":
-                    proizvodnja_nt += val
+                    b["g_nt"] += val
                 else:
-                    proizvodnja_vt += val
+                    b["g_vt"] += val
             else:
                 if tarifa == "NT":
-                    potrosnja_nt += val
+                    b["p_nt"] += val
                 else:
-                    potrosnja_vt += val
+                    b["p_vt"] += val
 
-        for (obis, tarifa), stats in file_sums.items():
-            datoteke_info.append(
-                {
-                    "datoteka": os.path.basename(path),
-                    "obis": obis,
-                    "tarifa": tarifa,
-                    "kwh": round(stats["kwh"], 3),
-                    "zapisa": stats["count"],
-                }
-            )
+    return {ym: _napravi_mjesecni_summary(ym, buckets[ym]) for ym in sorted(buckets.keys())}
 
-    potrosnja_kwh = round(potrosnja_vt + potrosnja_nt, 3)
-    proizvodnja_kwh = round(proizvodnja_vt + proizvodnja_nt, 3)
-    obracun = _izracunaj_trosak(potrosnja_vt, potrosnja_nt, proizvodnja_vt, proizvodnja_nt)
 
-    referentni_datum = zadnji_datum or datetime.now(timezone.utc).date()
-    mjesec_kljuc = f"{referentni_datum.year:04d}-{referentni_datum.month:02d}"
+def _odaberi_aktivni_mjesec(monthly_summaries: dict[str, dict]) -> dict:
+    if not monthly_summaries:
+        today_str = datetime.now(timezone.utc).date().isoformat()
+        ym_now = today_str[:7]
+        return {
+            "mjesec": ym_now,
+            "zadnji_datum": today_str,
+            "potrosnja_kwh": 0.0,
+            "potrosnja_vt_kwh": 0.0,
+            "potrosnja_nt_kwh": 0.0,
+            "proizvodnja_kwh": 0.0,
+            "proizvodnja_vt_kwh": 0.0,
+            "proizvodnja_nt_kwh": 0.0,
+            "razlika_plus_minus_kwh": 0.0,
+            **_izracunaj_trosak(0.0, 0.0, 0.0, 0.0),
+            "izvori": [],
+        }
 
-    return {
-        "mjesec": mjesec_kljuc,
-        "zadnji_datum": referentni_datum.isoformat(),
-        "potrosnja_kwh": potrosnja_kwh,
-        "potrosnja_vt_kwh": round(potrosnja_vt, 3),
-        "potrosnja_nt_kwh": round(potrosnja_nt, 3),
-        "proizvodnja_kwh": proizvodnja_kwh,
-        "proizvodnja_vt_kwh": round(proizvodnja_vt, 3),
-        "proizvodnja_nt_kwh": round(proizvodnja_nt, 3),
-        "razlika_plus_minus_kwh": round(potrosnja_kwh - proizvodnja_kwh, 3),
-        **obracun,
-        "izvori": datoteke_info,
-    }
+    # Ako najnoviji mjesec u izvozu ima samo zanemariv/nulti promet (npr. 1. dan u mjesecu),
+    # zadrži zadnji mjesec sa stvarnim kWh zapisima kao glavni prikaz dok novi mjesec ne zaživi.
+    mjeseci_sa_prometom = [
+        ym
+        for ym in sorted(monthly_summaries.keys())
+        if (monthly_summaries[ym]["potrosnja_kwh"] + monthly_summaries[ym]["proizvodnja_kwh"]) > 0.5
+    ]
+    if mjeseci_sa_prometom:
+        return monthly_summaries[mjeseci_sa_prometom[-1]]
+
+    mjeseci_bilo_sto = [
+        ym
+        for ym in sorted(monthly_summaries.keys())
+        if (monthly_summaries[ym]["potrosnja_kwh"] + monthly_summaries[ym]["proizvodnja_kwh"]) > 0.0
+    ]
+    if mjeseci_bilo_sto:
+        return monthly_summaries[mjeseci_bilo_sto[-1]]
+
+    return monthly_summaries[sorted(monthly_summaries.keys())[-1]]
 
 
 def _izracunaj_ciklus(ref_date: date, povijest: dict) -> dict:
@@ -541,7 +602,7 @@ def _izracunaj_ciklus(ref_date: date, povijest: dict) -> dict:
     }
 
 
-def _azuriraj_povijest_i_saldo(summary: dict) -> tuple[dict, float]:
+def _azuriraj_povijest_i_saldo(monthly_summaries: dict[str, dict]) -> tuple[dict, float]:
     povijest = {}
     if os.path.exists(HISTORY_FILE):
         try:
@@ -552,23 +613,42 @@ def _azuriraj_povijest_i_saldo(summary: dict) -> tuple[dict, float]:
         except Exception:
             povijest = {}
 
-    mjesec = summary["mjesec"]
-    povijest[mjesec] = {
-        "zadnji_datum": summary["zadnji_datum"],
-        "preuzeto_kwh": summary["potrosnja_kwh"],
-        "predano_kwh": summary["proizvodnja_kwh"],
-        "bilanca_eur": summary["bilanca_eur"],
-        "trosak_eur": summary["ukupni_trosak_sa_pdv_eur"],
-        "otkup_eur": summary["otkup_ukupno_eur"],
-        "visak_kwh": summary["visak_kwh"],
-        "neto_kwh": summary["neto_kwh"],
-    }
+    for ym, m_sum in sorted(monthly_summaries.items()):
+        novi_p = float(m_sum["potrosnja_kwh"])
+        novi_g = float(m_sum["proizvodnja_kwh"])
+        postojeci = povijest.get(ym)
+
+        # Nemoj upisivati potpuno prazan mjesec ako već postoji zapis s podacima
+        if (novi_p + novi_g) == 0.0 and isinstance(postojeci, dict):
+            stari_p = float(postojeci.get("preuzeto_kwh", 0.0) or 0.0)
+            stari_g = float(postojeci.get("predano_kwh", 0.0) or 0.0)
+            if (stari_p + stari_g) > 0.0:
+                continue
+
+        # Ako u povijesti već postoji veći/potpuniji zbroj za taj mjesec (npr. zbog djelomičnog izvoza),
+        # zadrži potpuniji zapis osim ako je datum noviji i zbroj veći.
+        if isinstance(postojeci, dict):
+            stari_p = float(postojeci.get("preuzeto_kwh", 0.0) or 0.0)
+            stari_g = float(postojeci.get("predano_kwh", 0.0) or 0.0)
+            stari_datum = str(postojeci.get("zadnji_datum", ""))
+            novi_datum = str(m_sum["zadnji_datum"])
+            if (novi_p + novi_g) < (stari_p + stari_g) and novi_datum <= stari_datum:
+                continue
+
+        povijest[ym] = {
+            "zadnji_datum": m_sum["zadnji_datum"],
+            "preuzeto_kwh": m_sum["potrosnja_kwh"],
+            "predano_kwh": m_sum["proizvodnja_kwh"],
+            "bilanca_eur": m_sum["bilanca_eur"],
+            "trosak_eur": m_sum["ukupni_trosak_sa_pdv_eur"],
+            "otkup_eur": m_sum["otkup_ukupno_eur"],
+            "visak_kwh": m_sum["visak_kwh"],
+            "neto_kwh": m_sum["neto_kwh"],
+        }
 
     with open(HISTORY_FILE, "w", encoding="utf-8") as f:
         json.dump(povijest, f, ensure_ascii=False, indent=2, sort_keys=True)
 
-    # Saldo ide od ulaznog stanja (219,48 €) i bilanci od 2026-12 nadalje,
-    # ali se nikad ne spušta ispod 0,00 € (dok ne dođu novi viškovi predaje)
     kumulativni_saldo = float(POCETNI_SALDO_EUR)
     for k in sorted(povijest.keys()):
         if str(k) >= SALDO_OD_MJESECA:
@@ -588,15 +668,16 @@ def main():
         raise RuntimeError("Nedostaju HEP_USER ili HEP_PASS environment varijable.")
 
     download_hep_files(user, password, omm)
-    summary = read_xlsx_files(DOWNLOAD_DIR)
-    povijest, ukupni_saldo = _azuriraj_povijest_i_saldo(summary)
+    monthly_summaries = read_xlsx_by_month(DOWNLOAD_DIR)
+    active_summary = _odaberi_aktivni_mjesec(monthly_summaries)
+    povijest, ukupni_saldo = _azuriraj_povijest_i_saldo(monthly_summaries)
 
-    ref_date = date.fromisoformat(summary["zadnji_datum"])
+    ref_date = date.fromisoformat(active_summary["zadnji_datum"])
     ciklus_info = _izracunaj_ciklus(ref_date, povijest)
 
     payload = {
         "omm": omm,
-        **summary,
+        **active_summary,
         "pocetni_saldo_eur": POCETNI_SALDO_EUR,
         "saldo_od_mjeseca": SALDO_OD_MJESECA,
         "ukupni_saldo_eur": ukupni_saldo,
