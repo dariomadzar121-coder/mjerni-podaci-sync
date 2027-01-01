@@ -231,15 +231,26 @@
       border: 1px solid var(--border);
     }
     th, td {
-      padding: 10px 12px;
+      padding: 10px 10px;
       text-align: left;
       border-bottom: 1px solid var(--border);
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       font-variant-numeric: tabular-nums;
     }
     th { color: var(--muted); font-weight: 600; background: rgba(15, 23, 42, 0.45); }
     tr:last-child td { border-bottom: none; }
     .num { text-align: right; white-space: nowrap; }
+    @media (max-width: 560px) {
+      body { padding: 12px; }
+      th, td {
+        padding: 7px 5px;
+        font-size: 0.74rem;
+        line-height: 1.25;
+      }
+      th:first-child, td:first-child {
+        max-width: 92px;
+      }
+    }
     .green { color: var(--green); }
     .amber { color: var(--amber); }
     .red { color: var(--red); }
@@ -362,36 +373,36 @@
       <thead>
         <tr>
           <th>Stavka</th>
-          <th class="num">VT (kWh)</th>
-          <th class="num">NT (kWh)</th>
-          <th class="num">Ukupno (kWh)</th>
+          <th class="num">VT</th>
+          <th class="num">NT</th>
+          <th class="num">Ukupno</th>
           <th class="num">Iznos</th>
         </tr>
       </thead>
       <tbody>
         <tr>
-          <td>Preuzeto iz mreže (P+)</td>
+          <td>Preuzeto (P+)</td>
           <td class="num" id="t-pplus-vt">0,000</td>
           <td class="num" id="t-pplus-nt">0,000</td>
           <td class="num" id="t-pplus-tot">0,000</td>
           <td class="num">—</td>
         </tr>
         <tr>
-          <td>Predano u mrežu (P-)</td>
+          <td>Predano (P-)</td>
           <td class="num" id="t-pminus-vt">0,000</td>
-          <td class="num" id="t-pminus-nt">0,000 (nema)</td>
+          <td class="num" id="t-pminus-nt">0,000</td>
           <td class="num" id="t-pminus-tot">0,000</td>
           <td class="num">—</td>
         </tr>
         <tr>
-          <td><strong>Neto za naplatu (P+ − P-)</strong></td>
+          <td><strong>Neto (P+ − P-)</strong></td>
           <td class="num" id="t-net-vt">0,000</td>
           <td class="num" id="t-net-nt">0,000</td>
           <td class="num" id="t-net-tot">0,000</td>
           <td class="num" id="t-net-eur">0,00 €</td>
         </tr>
         <tr id="row-visak" style="display: none;">
-          <td class="green"><strong>Višak predaje za otkup (P- − P+)</strong></td>
+          <td class="green"><strong>Višak (P- − P+)</strong></td>
           <td class="num green" id="t-vis-vt">0,000</td>
           <td class="num green" id="t-vis-nt">0,000</td>
           <td class="num green" id="t-vis-tot">0,000</td>
@@ -678,9 +689,18 @@
           predano_kwh: d.proizvodnja_kwh !== undefined ? Number(d.proizvodnja_kwh || 0) : Number(postojeci.predano_kwh ?? postojeci.proizvodnja_kwh ?? 0)
         };
       }
-      const kljucevi = Object.keys(spojenaPovijest)
+      let kljucevi = Object.keys(spojenaPovijest)
         .filter(Boolean)
         .sort();
+      const znacajniKljucevi = kljucevi.filter(k => {
+        const st = spojenaPovijest[k] || {};
+        const p = Number(st.preuzeto_kwh ?? st.potrosnja_kwh ?? 0);
+        const g = Number(st.predano_kwh ?? st.proizvodnja_kwh ?? 0);
+        return (p + g) >= 1.0;
+      });
+      if (znacajniKljucevi.length > 0) {
+        kljucevi = znacajniKljucevi;
+      }
       const labels = kljucevi;
       const preuzetoSeries = kljucevi.map(k => {
         const st = spojenaPovijest[k] || {};
@@ -899,7 +919,7 @@
       document.getElementById("t-pplus-tot").textContent = fmtKwh(r.pTot);
 
       document.getElementById("t-pminus-vt").textContent = fmtKwh(r.gVt);
-      document.getElementById("t-pminus-nt").textContent = r.gNt === 0 ? "0,000 (nema)" : fmtKwh(r.gNt);
+      document.getElementById("t-pminus-nt").textContent = fmtKwh(r.gNt);
       document.getElementById("t-pminus-tot").textContent = fmtKwh(r.gTot);
 
       document.getElementById("t-net-vt").textContent = fmtKwh(r.netVt);
