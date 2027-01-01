@@ -273,7 +273,7 @@
       display: none;
     }
 
-    /* Nova sekcija: 3 padajuća izbornika (Godina -> Mjesec -> Dan) i tablica */
+    /* Sekcija: Godina -> Mjesec -> Dan s grafom */
     .arhiva-section {
       margin-top: 16px;
       background: var(--card);
@@ -322,28 +322,6 @@
       color: var(--muted);
       margin-bottom: 10px;
       font-variant-numeric: tabular-nums;
-    }
-    .arhiva-table-wrap {
-      max-height: 460px;
-      overflow-y: auto;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-    }
-    .arhiva-table-wrap table {
-      border: none;
-      border-radius: 0;
-    }
-    .arhiva-table-wrap th {
-      position: sticky;
-      top: 0;
-      background: #162033;
-      z-index: 1;
-    }
-    .row-clickable {
-      cursor: pointer;
-    }
-    .row-clickable:hover td {
-      background: rgba(56, 189, 248, 0.08);
     }
   </style>
 </head>
@@ -484,52 +462,46 @@
       </tbody>
     </table>
 
-    <!-- Nova sekcija: Godina -> Mjesec -> Dan (mjeseci / dani / sati) -->
+    <!-- Sekcija: Godina -> Mjesec -> Dan (graf po mjesecima / danima / satima) -->
     <div class="arhiva-section" id="arhiva-section">
       <div class="arhiva-header">
-        <div class="arhiva-title" id="arhiva-naslov">Detaljni pregled (Godina → Mjesec → Dan)</div>
+        <div class="arhiva-title" id="arhiva-naslov">Graf pretrage (Godina → Mjesec → Dan)</div>
         <div class="graf-nav">
-          <button id="arhiva-natrag-mjeseci" type="button" style="display:none;">Mjeseci</button>
-          <button id="arhiva-natrag-dani" type="button" style="display:none;">Dani</button>
+          <button id="arhiva-graf-lijevo" type="button" aria-label="Pomakni graf arhive lijevo">◀</button>
+          <button id="arhiva-graf-desno" type="button" aria-label="Pomakni graf arhive desno">▶</button>
         </div>
       </div>
 
       <div class="arhiva-selects">
         <label class="arhiva-select-group">
           <span>Godina:</span>
-          <select id="sel-godina" class="arhiva-select"></select>
+          <select id="sel-godina" class="arhiva-select">
+            <option value="">—</option>
+          </select>
         </label>
         <label class="arhiva-select-group">
           <span>Mjesec:</span>
-          <select id="sel-mjesec" class="arhiva-select"></select>
+          <select id="sel-mjesec" class="arhiva-select">
+            <option value="">—</option>
+          </select>
         </label>
         <label class="arhiva-select-group">
           <span>Dan:</span>
-          <select id="sel-dan" class="arhiva-select"></select>
+          <select id="sel-dan" class="arhiva-select">
+            <option value="">—</option>
+          </select>
         </label>
       </div>
 
       <div class="arhiva-meta">
-        <span id="arhiva-razina-info">Razina: Mjeseci u godini</span>
+        <span id="arhiva-razina-info">Odaberi godinu za prikaz po mjesecima</span>
         <span id="arhiva-zbroj-info">Preuzeto (P+): 0,000 kWh · Predano (P-): 0,000 kWh</span>
       </div>
 
-      <div class="arhiva-table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th id="arhiva-col-1">Period</th>
-              <th class="num">Preuzeto P+ (kWh)</th>
-              <th class="num">Predano P- (kWh)</th>
-              <th class="num">Razlika (P+ − P-)</th>
-            </tr>
-          </thead>
-          <tbody id="arhiva-tbody">
-            <tr>
-              <td colspan="4" style="color: var(--muted);">Učitavanje kalendar_arhiva.json...</td>
-            </tr>
-          </tbody>
-        </table>
+      <div class="graf-scroll" id="arhiva-graf-scroll">
+        <div class="graf-wrap" id="arhiva-graf-wrap">
+          <canvas id="arhivaGraf"></canvas>
+        </div>
       </div>
     </div>
 
@@ -564,10 +536,10 @@
     const prefersReducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let zadnjiPodaci = null;
     let mjesecniChart = null;
+    let arhivaChart = null;
     const brojcanikStanje = new WeakMap();
 
     let kalendarArhiva = {};
-    let modPrikaza = "godina"; // "godina" -> mjeseci za godinu | "mjesec" -> dani za mjesec | "dan" -> sati za dan
 
     function samoMjesec(v) {
       if (!v) return "";
@@ -1061,52 +1033,7 @@
         `Zadnje ažuriranje: ${azurirano} · Otkupna cijena: ${r.cijenaOtkupa.toFixed(6)} €/kWh`;
     }
 
-    /* Funkcije za 3 padajuća izbornika (Godina -> Mjesec -> Dan) i tablicu */
-    function popuniGodineArhive(preferYear = null) {
-      const selG = document.getElementById("sel-godina");
-      const godine = Object.keys(kalendarArhiva || {}).sort();
-      if (!godine.length) {
-        selG.innerHTML = `<option value="">—</option>`;
-        document.getElementById("arhiva-tbody").innerHTML =
-          `<tr><td colspan="4" style="color: var(--muted);">Nema podataka u kalendar_arhiva.json.</td></tr>`;
-        return;
-      }
-      selG.innerHTML = godine.map(g => `<option value="${g}">${g}</option>`).join("");
-      selG.value = (preferYear && godine.includes(preferYear)) ? preferYear : godine[godine.length - 1];
-      popuniMjesecaArhive(null, "godina");
-    }
-
-    function popuniMjesecaArhive(preferMonth = null, sljedeciMod = "mjesec") {
-      const g = document.getElementById("sel-godina").value;
-      const selM = document.getElementById("sel-mjesec");
-      const mjeseci = Object.keys((kalendarArhiva && kalendarArhiva[g]) || {}).sort();
-      if (!mjeseci.length) {
-        selM.innerHTML = `<option value="">—</option>`;
-        popuniDaneArhive(null, "godina");
-        return;
-      }
-      selM.innerHTML = mjeseci.map(m => `<option value="${m}">${m}.${g}.</option>`).join("");
-      selM.value = (preferMonth && mjeseci.includes(preferMonth)) ? preferMonth : mjeseci[mjeseci.length - 1];
-      popuniDaneArhive(null, sljedeciMod);
-    }
-
-    function popuniDaneArhive(preferDay = null, sljedeciMod = "mjesec") {
-      const g = document.getElementById("sel-godina").value;
-      const m = document.getElementById("sel-mjesec").value;
-      const selD = document.getElementById("sel-dan");
-      const dani = Object.keys((kalendarArhiva && kalendarArhiva[g] && kalendarArhiva[g][m]) || {}).sort();
-      if (!dani.length) {
-        selD.innerHTML = `<option value="">—</option>`;
-        modPrikaza = "godina";
-        iscrtajArhivu();
-        return;
-      }
-      selD.innerHTML = dani.map(d => `<option value="${d}">${d}.${m}.${g}.</option>`).join("");
-      selD.value = (preferDay && dani.includes(preferDay)) ? preferDay : dani[dani.length - 1];
-      modPrikaza = sljedeciMod;
-      iscrtajArhivu();
-    }
-
+    /* Funkcije za 3 padajuća izbornika (Godina -> Mjesec -> Dan) i graf */
     function izracunajDanUkupno(rec) {
       if (!rec) return { plus: 0, minus: 0 };
       const pArr = Array.isArray(rec.p_plus) ? rec.p_plus : [];
@@ -1120,7 +1047,73 @@
       return { plus: +plus.toFixed(4), minus: +minus.toFixed(4) };
     }
 
-    function iscrtajArhivu() {
+    function resetMjesecIDanNaCrticu() {
+      const selM = document.getElementById("sel-mjesec");
+      const selD = document.getElementById("sel-dan");
+      const g = document.getElementById("sel-godina").value;
+
+      if (!g || !kalendarArhiva[g]) {
+        selM.innerHTML = `<option value="">—</option>`;
+        selM.value = "";
+        selD.innerHTML = `<option value="">—</option>`;
+        selD.value = "";
+        return;
+      }
+
+      const mjeseci = Object.keys(kalendarArhiva[g]).sort();
+      selM.innerHTML = `<option value="">—</option>` + mjeseci.map(m => `<option value="${m}">${m}</option>`).join("");
+      selM.value = "";
+
+      selD.innerHTML = `<option value="">—</option>`;
+      selD.value = "";
+    }
+
+    function popuniDaneZaOdabraniMjesec() {
+      const g = document.getElementById("sel-godina").value;
+      const m = document.getElementById("sel-mjesec").value;
+      const selD = document.getElementById("sel-dan");
+
+      if (!g || !m || !kalendarArhiva[g] || !kalendarArhiva[g][m]) {
+        selD.innerHTML = `<option value="">—</option>`;
+        selD.value = "";
+        return;
+      }
+
+      const dani = Object.keys(kalendarArhiva[g][m]).sort();
+      selD.innerHTML = `<option value="">—</option>` + dani.map(d => `<option value="${d}">${d}</option>`).join("");
+      selD.value = "";
+    }
+
+    function popuniGodineArhive(preferYear = "2026") {
+      const selG = document.getElementById("sel-godina");
+      const godine = Object.keys(kalendarArhiva || {}).sort();
+      if (!godine.length) {
+        selG.innerHTML = `<option value="">—</option>`;
+        selG.value = "";
+        resetMjesecIDanNaCrticu();
+        iscrtajArhivaGraf();
+        return;
+      }
+
+      selG.innerHTML = `<option value="">—</option>` + godine.map(g => `<option value="${g}">${g}</option>`).join("");
+      selG.value = (preferYear && godine.includes(preferYear)) ? preferYear : godine[godine.length - 1];
+      resetMjesecIDanNaCrticu();
+      iscrtajArhivaGraf();
+    }
+
+    function osvjeziGumboveArhivaGrafa() {
+      const box = document.getElementById("arhiva-graf-scroll");
+      const btnL = document.getElementById("arhiva-graf-lijevo");
+      const btnD = document.getElementById("arhiva-graf-desno");
+      if (!box || !btnL || !btnD) return;
+      const maxScroll = Math.max(0, box.scrollWidth - box.clientWidth);
+      btnL.disabled = maxScroll <= 0 || box.scrollLeft <= 2;
+      btnD.disabled = maxScroll <= 0 || box.scrollLeft >= maxScroll - 2;
+      btnL.style.opacity = btnL.disabled ? "0.45" : "1";
+      btnD.style.opacity = btnD.disabled ? "0.45" : "1";
+    }
+
+    function iscrtajArhivaGraf() {
       const g = document.getElementById("sel-godina").value;
       const m = document.getElementById("sel-mjesec").value;
       const d = document.getElementById("sel-dan").value;
@@ -1128,29 +1121,54 @@
       const naslovEl = document.getElementById("arhiva-naslov");
       const razinaEl = document.getElementById("arhiva-razina-info");
       const zbrojEl = document.getElementById("arhiva-zbroj-info");
-      const col1El = document.getElementById("arhiva-col-1");
-      const tbodyEl = document.getElementById("arhiva-tbody");
-      const btnMjeseci = document.getElementById("arhiva-natrag-mjeseci");
-      const btnDani = document.getElementById("arhiva-natrag-dani");
+      const scrollBox = document.getElementById("arhiva-graf-scroll");
+      const wrapBox = document.getElementById("arhiva-graf-wrap");
+
+      let labels = [];
+      let preuzetoSeries = [];
+      let predanoSeries = [];
+      let sirinaPoStupcu = 68;
 
       if (!g || !kalendarArhiva[g]) {
-        tbodyEl.innerHTML = `<tr><td colspan="4" style="color: var(--muted);">Nema podataka.</td></tr>`;
-        return;
-      }
+        naslovEl.textContent = "Graf pretrage (Godina → Mjesec → Dan)";
+        razinaEl.textContent = "Odaberi godinu za prikaz po mjesecima";
+        zbrojEl.textContent = "Preuzeto (P+): 0,000 kWh · Predano (P-): 0,000 kWh";
+      } else if (g && m && d) {
+        // Odabrana godina + mjesec + dan -> po satima (00:00 - 23:00)
+        naslovEl.textContent = `Potrošnja i proizvodnja po satima — ${d}.${m}.${g}.`;
+        razinaEl.textContent = `Odabrano: ${d}.${m}.${g}. (po satima 00:00–23:00)`;
+        sirinaPoStupcu = 46;
 
-      if (modPrikaza === "godina") {
-        // Odabrana godina -> prikaz po mjesecima za tu godinu
-        naslovEl.textContent = `Pregled po mjesecima — ${g}. godina`;
-        razinaEl.textContent = `Razina: Godina (${g}) → Mjeseci (klikni mjesec za dane)`;
-        col1El.textContent = "Mjesec";
-        btnMjeseci.style.display = "none";
-        btnDani.style.display = "none";
+        const danZapis = (kalendarArhiva[g][m] && kalendarArhiva[g][m][d]) || {};
+        const pArr = Array.isArray(danZapis.p_plus) ? danZapis.p_plus : Array(24).fill(0);
+        const mArr = Array.isArray(danZapis.p_minus) ? danZapis.p_minus : Array(24).fill(0);
+
+        for (let h = 0; h < 24; h++) {
+          labels.push(`${String(h).padStart(2, "0")}:00`);
+          preuzetoSeries.push(Number(pArr[h] ?? 0));
+          predanoSeries.push(Number(mArr[h] ?? 0));
+        }
+      } else if (g && m) {
+        // Odabrana godina + mjesec (dan na "—") -> po danima za taj mjesec
+        naslovEl.textContent = `Potrošnja i proizvodnja po danima — ${m}.${g}.`;
+        razinaEl.textContent = `Odabrano: ${m}.${g}. (po danima · Dan: —)`;
+        sirinaPoStupcu = 44;
+
+        const daniObj = (kalendarArhiva[g] && kalendarArhiva[g][m]) || {};
+        const dani = Object.keys(daniObj).sort();
+        for (const dn of dani) {
+          const u = izracunajDanUkupno(daniObj[dn]);
+          labels.push(`${dn}.`);
+          preuzetoSeries.push(+u.plus.toFixed(3));
+          predanoSeries.push(+u.minus.toFixed(3));
+        }
+      } else {
+        // Samo godina odabrana (mjesec i dan na "—") -> po mjesecima za tu godinu
+        naslovEl.textContent = `Potrošnja i proizvodnja po mjesecima — ${g}. godina`;
+        razinaEl.textContent = `Odabrano: ${g}. godina (po mjesecima · Mjesec: — · Dan: —)`;
+        sirinaPoStupcu = 68;
 
         const mjeseci = Object.keys(kalendarArhiva[g]).sort();
-        let totP = 0;
-        let totM = 0;
-        let html = "";
-
         for (const mj of mjeseci) {
           const daniObj = kalendarArhiva[g][mj] || {};
           let mP = 0;
@@ -1160,115 +1178,86 @@
             mP += u.plus;
             mM += u.minus;
           }
-          mP = +mP.toFixed(3);
-          mM = +mM.toFixed(3);
-          const diff = +(mP - mM).toFixed(3);
-          totP += mP;
-          totM += mM;
-
-          html += `
-            <tr class="row-clickable" data-mjesec="${mj}" title="Klikni za pregled po danima">
-              <td><strong>${mj}.${g}.</strong></td>
-              <td class="num">${fmtKwh(mP)}</td>
-              <td class="num">${fmtKwh(mM)}</td>
-              <td class="num">${fmtKwh(diff)}</td>
-            </tr>
-          `;
+          labels.push(`${mj}.${g}.`);
+          preuzetoSeries.push(+mP.toFixed(3));
+          predanoSeries.push(+mM.toFixed(3));
         }
-
-        zbrojEl.textContent =
-          `Ukupno ${g}.: Preuzeto (P+): ${fmtKwh(totP)} kWh · Predano (P-): ${fmtKwh(totM)} kWh`;
-        tbodyEl.innerHTML = html || `<tr><td colspan="4" style="color: var(--muted);">Nema mjeseci.</td></tr>`;
-
-        tbodyEl.querySelectorAll("tr[data-mjesec]").forEach(tr => {
-          tr.addEventListener("click", () => {
-            const odabraniMj = tr.getAttribute("data-mjesec");
-            document.getElementById("sel-mjesec").value = odabraniMj;
-            popuniDaneArhive(null, "mjesec");
-          });
-        });
-      } else if (modPrikaza === "mjesec") {
-        // Odabran mjesec -> prikaz po danima za taj mjesec
-        naslovEl.textContent = `Pregled po danima — ${m}.${g}.`;
-        razinaEl.textContent = `Razina: Mjesec (${m}.${g}.) → Dani (klikni dan za sate)`;
-        col1El.textContent = "Dan";
-        btnMjeseci.style.display = "inline-block";
-        btnDani.style.display = "none";
-
-        const daniObj = (kalendarArhiva[g] && kalendarArhiva[g][m]) || {};
-        const dani = Object.keys(daniObj).sort();
-        let totP = 0;
-        let totM = 0;
-        let html = "";
-
-        for (const dn of dani) {
-          const u = izracunajDanUkupno(daniObj[dn]);
-          const dP = +u.plus.toFixed(3);
-          const dM = +u.minus.toFixed(3);
-          const diff = +(dP - dM).toFixed(3);
-          totP += dP;
-          totM += dM;
-
-          html += `
-            <tr class="row-clickable" data-dan="${dn}" title="Klikni za pregled po satima">
-              <td><strong>${dn}.${m}.${g}.</strong></td>
-              <td class="num">${fmtKwh(dP)}</td>
-              <td class="num">${fmtKwh(dM)}</td>
-              <td class="num">${fmtKwh(diff)}</td>
-            </tr>
-          `;
-        }
-
-        zbrojEl.textContent =
-          `Ukupno ${m}.${g}.: Preuzeto (P+): ${fmtKwh(totP)} kWh · Predano (P-): ${fmtKwh(totM)} kWh`;
-        tbodyEl.innerHTML = html || `<tr><td colspan="4" style="color: var(--muted);">Nema dana.</td></tr>`;
-
-        tbodyEl.querySelectorAll("tr[data-dan]").forEach(tr => {
-          tr.addEventListener("click", () => {
-            const odabraniDan = tr.getAttribute("data-dan");
-            document.getElementById("sel-dan").value = odabraniDan;
-            modPrikaza = "dan";
-            iscrtajArhivu();
-          });
-        });
-      } else {
-        // Odabran dan -> prikaz samo za taj dan po satima (00:00 - 23:00)
-        naslovEl.textContent = `Pregled po satima — ${d}.${m}.${g}.`;
-        razinaEl.textContent = `Razina: Dan (${d}.${m}.${g}.) → Sati (00–23)`;
-        col1El.textContent = "Sat";
-        btnMjeseci.style.display = "inline-block";
-        btnDani.style.display = "inline-block";
-
-        const danZapis = (kalendarArhiva[g] && kalendarArhiva[g][m] && kalendarArhiva[g][m][d]) || {};
-        const pArr = Array.isArray(danZapis.p_plus) ? danZapis.p_plus : Array(24).fill(0);
-        const mArr = Array.isArray(danZapis.p_minus) ? danZapis.p_minus : Array(24).fill(0);
-
-        let totP = 0;
-        let totM = 0;
-        let html = "";
-
-        for (let h = 0; h < 24; h++) {
-          const satPlus = Number(pArr[h] ?? 0);
-          const satMinus = Number(mArr[h] ?? 0);
-          const diff = +(satPlus - satMinus).toFixed(4);
-          totP += satPlus;
-          totM += satMinus;
-          const labelSat = `${String(h).padStart(2, "0")}:00`;
-
-          html += `
-            <tr>
-              <td><strong>${labelSat}</strong></td>
-              <td class="num">${fmtKwh(satPlus)}</td>
-              <td class="num">${fmtKwh(satMinus)}</td>
-              <td class="num">${fmtKwh(diff)}</td>
-            </tr>
-          `;
-        }
-
-        zbrojEl.textContent =
-          `Dan ${d}.${m}.${g}.: Preuzeto (P+): ${fmtKwh(totP)} kWh · Predano (P-): ${fmtKwh(totM)} kWh`;
-        tbodyEl.innerHTML = html;
       }
+
+      const totP = preuzetoSeries.reduce((acc, v) => acc + Number(v || 0), 0);
+      const totM = predanoSeries.reduce((acc, v) => acc + Number(v || 0), 0);
+      zbrojEl.textContent =
+        `Preuzeto (P+): ${fmtKwh(totP)} kWh · Predano (P-): ${fmtKwh(totM)} kWh`;
+
+      const containerWidth = scrollBox ? scrollBox.clientWidth : 680;
+      const potrebnaSirina = Math.max(containerWidth, labels.length * sirinaPoStupcu);
+      if (wrapBox) {
+        wrapBox.style.width = `${potrebnaSirina}px`;
+      }
+
+      const ctx = document.getElementById("arhivaGraf").getContext("2d");
+      if (arhivaChart) {
+        arhivaChart.destroy();
+      }
+      arhivaChart = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "Preuzeto (P+)",
+              data: preuzetoSeries,
+              backgroundColor: "#38bdf8",
+              borderRadius: 6
+            },
+            {
+              label: "Predano (P-)",
+              data: predanoSeries,
+              backgroundColor: "#22c55e",
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: {
+            padding: { left: 6, right: 6 }
+          },
+          animation: prefersReducedMotion
+            ? false
+            : {
+                duration: 550,
+                easing: "easeOutQuart"
+              },
+          scales: {
+            x: {
+              ticks: {
+                color: "#cbd5e1",
+                autoSkip: false,
+                maxRotation: 0,
+                minRotation: 0
+              },
+              grid: { color: "rgba(148, 163, 184, 0.1)" }
+            },
+            y: {
+              beginAtZero: true,
+              ticks: { color: "#cbd5e1" },
+              grid: { color: "rgba(148, 163, 184, 0.12)" }
+            }
+          },
+          plugins: {
+            legend: {
+              labels: { color: "#f8fafc" }
+            }
+          }
+        }
+      });
+
+      if (scrollBox) {
+        scrollBox.scrollLeft = 0;
+      }
+      osvjeziGumboveArhivaGrafa();
     }
 
     async function ucitajArhivu() {
@@ -1284,8 +1273,8 @@
           popuniGodineArhive("2026");
         }
       } catch (err) {
-        document.getElementById("arhiva-tbody").innerHTML =
-          `<tr><td colspan="4" style="color: var(--amber);">Greška pri učitavanju kalendar_arhiva.json: ${err.message}</td></tr>`;
+        document.getElementById("arhiva-razina-info").textContent =
+          `Greška pri učitavanju kalendar_arhiva.json: ${err.message}`;
       }
     }
 
@@ -1319,22 +1308,15 @@
     });
 
     document.getElementById("sel-godina").addEventListener("change", () => {
-      popuniMjesecaArhive(null, "godina");
+      resetMjesecIDanNaCrticu();
+      iscrtajArhivaGraf();
     });
     document.getElementById("sel-mjesec").addEventListener("change", () => {
-      popuniDaneArhive(null, "mjesec");
+      popuniDaneZaOdabraniMjesec();
+      iscrtajArhivaGraf();
     });
     document.getElementById("sel-dan").addEventListener("change", () => {
-      modPrikaza = "dan";
-      iscrtajArhivu();
-    });
-    document.getElementById("arhiva-natrag-mjeseci").addEventListener("click", () => {
-      modPrikaza = "godina";
-      iscrtajArhivu();
-    });
-    document.getElementById("arhiva-natrag-dani").addEventListener("click", () => {
-      modPrikaza = "mjesec";
-      iscrtajArhivu();
+      iscrtajArhivaGraf();
     });
 
     function osvjeziGumboveGrafa() {
@@ -1357,6 +1339,17 @@
       if (box) box.scrollBy({ left: 220, behavior: prefersReducedMotion ? "auto" : "smooth" });
     });
     document.getElementById("graf-scroll").addEventListener("scroll", osvjeziGumboveGrafa, { passive: true });
+
+    document.getElementById("arhiva-graf-lijevo").addEventListener("click", () => {
+      const box = document.getElementById("arhiva-graf-scroll");
+      if (box) box.scrollBy({ left: -220, behavior: prefersReducedMotion ? "auto" : "smooth" });
+    });
+    document.getElementById("arhiva-graf-desno").addEventListener("click", () => {
+      const box = document.getElementById("arhiva-graf-scroll");
+      if (box) box.scrollBy({ left: 220, behavior: prefersReducedMotion ? "auto" : "smooth" });
+    });
+    document.getElementById("arhiva-graf-scroll").addEventListener("scroll", osvjeziGumboveArhivaGrafa, { passive: true });
+
     window.addEventListener("resize", () => {
       if (zadnjiPodaci) {
         const saPopustom = document.getElementById("popust-toggle").checked;
@@ -1364,7 +1357,9 @@
         const r = izracunaj(zadnjiPodaci, saPopustom, saFiksnom);
         prikaziGraf(r.povijest, zadnjiPodaci);
       }
+      iscrtajArhivaGraf();
       osvjeziGumboveGrafa();
+      osvjeziGumboveArhivaGrafa();
     });
     ucitaj();
   </script>
