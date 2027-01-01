@@ -102,154 +102,164 @@
       align-items: baseline;
       gap: 8px;
     }
-    .saldo-title { font-size: 0.86rem; color: var(--muted); font-weight: 600; }
-    .saldo-val { font-size: 1.65rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .saldo-sub { font-size: 0.86rem; color: var(--muted); margin-top: 4px; }
-    .otkup-banner {
-      background: rgba(34, 197, 94, 0.12);
-      border: 1px solid rgba(34, 197, 94, 0.45);
-      border-radius: 14px;
-      padding: 14px 16px;
-      margin-bottom: 14px;
-      display: block;
+    .saldo-title { font-size: 0.95rem; font-weight: 600; color: #e2e8f0; }
+    .saldo-val { font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .saldo-sub { font-size: 0.84rem; color: var(--muted); margin-top: 4px; }
+    .otkup-box {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
     }
-    .otkup-title { font-size: 0.86rem; color: #86efac; font-weight: 600; }
-    .otkup-val { font-size: 1.65rem; font-weight: 700; color: var(--green); margin: 2px 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .otkup-sub { font-size: 0.88rem; color: #dcfce7; }
+    .otkup-label { font-size: 0.86rem; color: #cbd5e1; }
+    .otkup-val { font-size: 1.05rem; font-weight: 700; color: var(--green); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 560px) {
+      .grid { grid-template-columns: 1fr; }
+    }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 14px;
+    }
+    .card-label { color: var(--muted); font-size: 0.82rem; }
+    .card-val { font-size: 1.35rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .card-sub { color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
+    .ciklus-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
       margin-bottom: 14px;
     }
-    .card-title { font-size: 0.84rem; color: var(--muted); margin-bottom: 6px; }
-    .card-sub { font-size: 0.86rem; color: var(--muted); margin-top: 6px; }
-    .green { color: var(--green); }
-    .amber { color: var(--amber); }
-    .red { color: var(--red); }
     .ciklus-header {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: baseline;
-      gap: 10px;
+      gap: 8px;
+      margin-bottom: 8px;
     }
-    .ciklus-naziv { font-size: 1rem; font-weight: 700; }
-    .ciklus-raspon { font-size: 0.84rem; color: var(--muted); }
-    .ciklus-pct { font-size: 1.35rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .load-track {
-      position: relative;
+    .ciklus-title { font-size: 0.98rem; font-weight: 700; color: #f8fafc; }
+    .ciklus-sub { font-size: 0.82rem; color: var(--muted); }
+    .ciklus-pct { font-size: 1.2rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .progress-wrap {
       width: 100%;
-      height: 15px;
-      background: rgba(15, 23, 42, 0.75);
+      height: 12px;
+      background: rgba(15, 23, 42, 0.85);
       border: 1px solid var(--border);
       border-radius: 999px;
       overflow: hidden;
-      margin: 10px 0;
+      margin: 8px 0;
     }
-    .load-fill {
-      position: relative;
+    @keyframes pulseOver {
+      0%, 100% { filter: brightness(1); }
+      50% { filter: brightness(1.18); }
+    }
+    .progress-bar {
       height: 100%;
       width: 0%;
       background: var(--green);
       border-radius: 999px;
-      transition: width 0.85s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease, box-shadow 0.3s ease;
-      overflow: hidden;
+      transition: width 0.85s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.35s ease;
     }
-    @keyframes shimmerSweep {
-      0% { transform: translateX(-140%); }
-      100% { transform: translateX(240%); }
+    .progress-bar.is-over {
+      animation: pulseOver 1.6s ease-in-out infinite;
     }
-    .load-fill::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      width: 55%;
-      background: linear-gradient(
-        90deg,
-        rgba(255, 255, 255, 0) 0%,
-        rgba(255, 255, 255, 0.24) 50%,
-        rgba(255, 255, 255, 0) 100%
-      );
-      animation: shimmerSweep 2.6s ease-in-out infinite;
-      pointer-events: none;
-    }
-    @keyframes warnPulse {
-      0%, 100% { box-shadow: 0 0 0 rgba(239, 68, 68, 0); }
-      50% { box-shadow: 0 0 12px rgba(239, 68, 68, 0.55); }
-    }
-    .load-fill.is-over {
-      animation: warnPulse 2s ease-in-out infinite;
-    }
-    .load-fill.is-over::after {
-      animation: shimmerSweep 2.6s ease-in-out infinite;
-    }
-    .load-meta {
+    .ciklus-footer {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       gap: 8px;
-      font-size: 0.88rem;
+      font-size: 0.83rem;
+      color: var(--muted);
       font-variant-numeric: tabular-nums;
+    }
+    .graf-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
     }
     .graf-header {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
-    .graf-header .card-title { margin-bottom: 0; }
     .graf-nav {
       display: inline-flex;
       gap: 6px;
+      align-items: center;
     }
-    .graf-nav-btn {
+    .graf-nav button {
       padding: 4px 10px;
       font-size: 0.82rem;
       border-radius: 8px;
-      line-height: 1.2;
     }
-    .chart-scroll {
+    .graf-scroll {
+      width: 100%;
       overflow-x: auto;
       overflow-y: hidden;
       -webkit-overflow-scrolling: touch;
-      padding: 0 8px 4px 8px;
+      padding-bottom: 4px;
     }
-    .chart-wrap {
+    .graf-wrap {
       position: relative;
-      height: 230px;
+      height: 240px;
       min-width: 100%;
     }
-    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.9rem; table-layout: auto; }
-    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
-    th { color: var(--muted); font-weight: 600; }
-    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    @media (max-width: 480px) {
-      body { padding: 12px; }
-      .card { padding: 12px; }
-      table { font-size: 0.76rem; }
-      th, td { padding: 6px 3px; }
-      th.num, td.num { font-size: 0.74rem; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--card);
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
     }
-    .status { font-size: 0.82rem; color: var(--muted); margin-top: 12px; }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.88rem;
+      font-variant-numeric: tabular-nums;
+    }
+    th { color: var(--muted); font-weight: 600; background: rgba(15, 23, 42, 0.45); }
+    tr:last-child td { border-bottom: none; }
+    .num { text-align: right; white-space: nowrap; }
+    .green { color: var(--green); }
+    .amber { color: var(--amber); }
+    .red { color: var(--red); }
+    .footer {
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 0.8rem;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
     .error {
       background: rgba(239, 68, 68, 0.15);
       border: 1px solid rgba(239, 68, 68, 0.4);
       color: #fecaca;
       padding: 12px;
       border-radius: 12px;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
       display: none;
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .load-fill,
-      .load-fill::after,
-      .load-fill.is-over,
-      button.is-refreshing .refresh-icon {
-        transition: none !important;
-        animation: none !important;
-      }
     }
   </style>
 </head>
@@ -257,140 +267,145 @@
   <div class="app">
     <div class="topbar">
       <div>
-        <h1>Mjerni podaci i obračun</h1>
-        <div class="subtitle" id="meta-info">OMM: 0900237175 · HEPI bijeli (E-K-N-BIJ1)</div>
+        <h1>HEP Mjerni Podaci</h1>
+        <div class="subtitle">OMM 0900237175 · HEPI bijeli · Samoopskrba</div>
       </div>
       <div class="controls">
         <label class="toggle-pill">
           <input type="checkbox" id="popust-toggle" checked />
-          Popust na solidarnu
+          <span>Popust solidarna naknada</span>
         </label>
         <label class="toggle-pill">
           <input type="checkbox" id="fiksno-toggle" checked />
-          Fiksna naknada
+          <span>Fiksne naknade</span>
         </label>
-        <button id="refresh-btn" type="button">
-          <span class="refresh-icon" aria-hidden="true"> ↻ </span>
-          <span>Osvježi</span>
-        </button>
+        <button id="refresh-btn" type="button"><span class="refresh-icon" aria-hidden="true">↻</span><span>Osvježi</span></button>
       </div>
     </div>
-    <div class="error" id="error-box"></div>
-    <div class="card" id="ciklus-card">
+
+    <div id="error-box" class="error"></div>
+
+    <div class="hero">
+      <div class="hero-label" id="hero-label">Procijenjeni trošak mjeseca (sa 13% PDV-a)</div>
+      <div class="hero-price" id="ukupno-eur">0,00 €</div>
+      <div class="hero-sub" id="neto-ukupno-sub">Neto potrošnja: 0,000 kWh</div>
+    </div>
+
+    <div class="saldo-card">
+      <div class="saldo-top">
+        <span class="saldo-title" id="saldo-mjesec-label">Bilanca mjeseca · otkup minus trošak</span>
+        <span class="saldo-val" id="bilanca-mjeseca-eur">0,00 €</span>
+      </div>
+      <div class="saldo-top" style="margin-top: 8px;">
+        <span class="saldo-title">Ukupni saldo (od 12/2026, ulaz 219,48 €)</span>
+        <span class="saldo-val" id="ukupni-saldo-eur">219,48 €</span>
+      </div>
+      <div class="saldo-sub" id="saldo-detalj">Ima salda: 219,48 € · Potrošeno od početka: 0,00 €</div>
+
+      <div class="ciklus-header" style="margin-top: 12px; margin-bottom: 4px;">
+        <span class="card-label" style="font-weight: 600; color: #e2e8f0;">Potrošnja salda kroz mjesec</span>
+        <span class="ciklus-pct" id="saldo-vrh-pct" style="font-size: 1rem;">100,0%</span>
+      </div>
+      <div class="progress-wrap" style="margin: 6px 0;">
+        <div class="progress-bar" id="saldo-bar" style="width: 100%; background: var(--green);"></div>
+      </div>
+      <div class="ciklus-footer">
+        <span id="saldo-dnevni-tempo">Prosječna dnevna potrošnja: 0,00 € / dan</span>
+        <span id="saldo-ima-txt" class="green">Ima salda: 219,48 €</span>
+        <span id="saldo-potroseno-txt">Potrošeno od vrha: 0,00 €</span>
+      </div>
+      <div class="saldo-sub" id="saldo-projekcija" style="margin-top: 6px;">Projekcija trajanja salda: —</div>
+
+      <div class="otkup-box" id="otkup-box">
+        <div>
+          <div class="otkup-label">Otkup viška predane energije (P- &gt; P+)</div>
+          <div class="saldo-sub" id="otkup-detalj" style="margin-top: 2px;">Višak predaje: 0,000 kWh</div>
+        </div>
+        <div class="otkup-val" id="otkup-plus-eur">+0,00 €</div>
+      </div>
+    </div>
+
+    <div class="ciklus-card" id="ciklus-card">
       <div class="ciklus-header">
         <div>
-          <div class="ciklus-naziv" id="ciklus-naziv">Zimski ciklus</div>
-          <div class="ciklus-raspon" id="ciklus-raspon">01.10. – 31.03. · Preuzeto iz mreže (P+) · Limit 3.000 kWh</div>
+          <div class="ciklus-title" id="ciklus-naziv">Zimski ciklus</div>
+          <div class="ciklus-sub" id="ciklus-raspon">01.10. – 31.03. · Preuzeto iz mreže (P+) · Limit 3.000 kWh</div>
         </div>
         <div class="ciklus-pct" id="ciklus-pct">0,0%</div>
       </div>
-      <div class="load-track">
-        <div class="load-fill" id="ciklus-bar"></div>
+      <div class="progress-wrap">
+        <div class="progress-bar" id="ciklus-bar"></div>
       </div>
-      <div class="load-meta">
-        <span id="ciklus-napunjeno">Napunjeno: — / 3.000 kWh</span>
-        <span id="ciklus-preostalo">Preostalo: — kWh</span>
+      <div class="ciklus-footer">
+        <span id="ciklus-napunjeno">Napunjeno: 0,000 / 3.000 kWh</span>
+        <span id="ciklus-preostalo">Preostalo: 3.000,000 kWh</span>
+        <span id="ciklus-dani">Preostalo dana u ciklusu: —</span>
       </div>
-      <div class="card-sub" id="ciklus-dani">Preostalo dana u ciklusu: —</div>
     </div>
-    <div class="hero">
-      <div class="hero-label" id="hero-label">Procijenjeni trošak mjeseca (sa 13% PDV-a + fiksno)</div>
-      <div class="hero-price" id="ukupno-eur">— €</div>
-      <div class="hero-sub" id="neto-ukupno-sub">Neto potrošnja: — kWh</div>
-    </div>
-    <div class="saldo-card">
-      <div class="saldo-top">
-        <div class="saldo-title" id="saldo-mjesec-label">Bilanca tekućeg mjeseca</div>
-        <div class="saldo-val" id="bilanca-mjeseca-eur">— €</div>
-      </div>
-      <div class="saldo-top" style="margin-top: 6px;">
-        <div class="saldo-title">Ukupni saldo</div>
-        <div class="saldo-val" id="ukupni-saldo-eur">— €</div>
-      </div>
-      <div class="saldo-sub" id="saldo-detalj">Ažurira se automatski svaki dan prema podacima za mjesec.</div>
-    </div>
-    <div class="card" id="saldo-dnevno-card">
-      <div class="ciklus-header">
-        <div>
-          <div class="ciklus-naziv">Dnevna potrošnja i stanje salda</div>
-          <div class="ciklus-raspon" id="saldo-dnevni-tempo">Prosječna dnevna potrošnja: — € / dan</div>
-        </div>
-        <div class="ciklus-pct" id="saldo-vrh-pct">0,0%</div>
-      </div>
-      <div class="load-track">
-        <div class="load-fill" id="saldo-bar"></div>
-      </div>
-      <div class="load-meta">
-        <span id="saldo-ima-txt">Ima salda: — €</span>
-        <span id="saldo-potroseno-txt">Potrošeno od vrha: — €</span>
-      </div>
-      <div class="card-sub" id="saldo-projekcija">Projekcija: —</div>
-    </div>
-    <div class="otkup-banner" id="otkup-box">
-      <div class="otkup-title">Otkup viška predane energije u tekućem mjesecu</div>
-      <div class="otkup-val" id="otkup-plus-eur">0,00 €</div>
-      <div class="otkup-sub" id="otkup-detalj">Nema viška predaje u tekućem mjesecu</div>
-    </div>
-    <div class="card">
+
+    <div class="graf-card">
       <div class="graf-header">
-        <div class="card-title">Mjesečni pregled po mjesecima: Preuzeto (P+) i Predano (P-)</div>
+        <div class="card-label" style="font-weight: 600; color: #e2e8f0;">Mjesečni pregled: Preuzeto (P+) vs Predano (P-)</div>
         <div class="graf-nav">
-          <button type="button" class="graf-nav-btn" id="graf-lijevo" title="Pomakni lijevo">←</button>
-          <button type="button" class="graf-nav-btn" id="graf-desno" title="Pomakni desno">→</button>
+          <button id="graf-lijevo" type="button" aria-label="Pomakni graf lijevo">◀</button>
+          <button id="graf-desno" type="button" aria-label="Pomakni graf desno">▶</button>
         </div>
       </div>
-      <div class="chart-scroll" id="graf-scroll">
-        <div class="chart-wrap" id="graf-wrap">
+      <div class="graf-scroll" id="graf-scroll">
+        <div class="graf-wrap" id="graf-wrap">
           <canvas id="mjesecniGraf"></canvas>
         </div>
       </div>
     </div>
-    <div class="card">
-      <div class="card-title">Detaljan pregled (P+ potrošnja, P- proizvodnja, neto, višak i €)</div>
-      <table>
-        <thead>
-          <tr>
-            <th>Stavka</th>
-            <th class="num">VT (kWh)</th>
-            <th class="num">NT (kWh)</th>
-            <th class="num">Ukupno (kWh)</th>
-            <th class="num">Iznos (€)</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Potrošnja (P+)</td>
-            <td class="num" id="t-pplus-vt">—</td>
-            <td class="num" id="t-pplus-nt">—</td>
-            <td class="num" id="t-pplus-tot">—</td>
-            <td class="num">—</td>
-          </tr>
-          <tr>
-            <td>Proizvodnja (P-)</td>
-            <td class="num green" id="t-pminus-vt">—</td>
-            <td class="num amber" id="t-pminus-nt">—</td>
-            <td class="num green" id="t-pminus-tot">—</td>
-            <td class="num">—</td>
-          </tr>
-          <tr>
-            <td><strong>Neto potrošnja (P+ minus P-)</strong></td>
-            <td class="num" id="t-net-vt">—</td>
-            <td class="num" id="t-net-nt">—</td>
-            <td class="num" id="t-net-tot">—</td>
-            <td class="num" id="t-net-eur">—</td>
-          </tr>
-          <tr id="row-visak" style="display:none;">
-            <td><strong class="green">Višak predaje (otkup +)</strong></td>
-            <td class="num green" id="t-vis-vt">—</td>
-            <td class="num green" id="t-vis-nt">—</td>
-            <td class="num green" id="t-vis-tot">—</td>
-            <td class="num green" id="t-vis-eur">—</td>
-          </tr>
-        </tbody>
-      </table>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Stavka</th>
+          <th class="num">VT (kWh)</th>
+          <th class="num">NT (kWh)</th>
+          <th class="num">Ukupno (kWh)</th>
+          <th class="num">Iznos</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Preuzeto iz mreže (P+)</td>
+          <td class="num" id="t-pplus-vt">0,000</td>
+          <td class="num" id="t-pplus-nt">0,000</td>
+          <td class="num" id="t-pplus-tot">0,000</td>
+          <td class="num">—</td>
+        </tr>
+        <tr>
+          <td>Predano u mrežu (P-)</td>
+          <td class="num" id="t-pminus-vt">0,000</td>
+          <td class="num" id="t-pminus-nt">0,000 (nema)</td>
+          <td class="num" id="t-pminus-tot">0,000</td>
+          <td class="num">—</td>
+        </tr>
+        <tr>
+          <td><strong>Neto za naplatu (P+ − P-)</strong></td>
+          <td class="num" id="t-net-vt">0,000</td>
+          <td class="num" id="t-net-nt">0,000</td>
+          <td class="num" id="t-net-tot">0,000</td>
+          <td class="num" id="t-net-eur">0,00 €</td>
+        </tr>
+        <tr id="row-visak" style="display: none;">
+          <td class="green"><strong>Višak predaje za otkup (P- − P+)</strong></td>
+          <td class="num green" id="t-vis-vt">0,000</td>
+          <td class="num green" id="t-vis-nt">0,000</td>
+          <td class="num green" id="t-vis-tot">0,000</td>
+          <td class="num green" id="t-vis-eur">+0,00 €</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="footer">
+      <span id="status-text">Učitavanje...</span>
+      <span>Samo informativni obračun</span>
     </div>
-    <div class="status" id="status-text">Učitavanje podataka s GitHuba...</div>
   </div>
+
   <script>
     const JSON_URL =
       "https://raw.githubusercontent.com/dariomadzar121-coder/mjerni-podaci-sync/main/podaci.json";
