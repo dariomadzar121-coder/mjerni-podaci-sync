@@ -1,3 +1,4 @@
+
 import glob
 import json
 import os
@@ -10,6 +11,7 @@ LOGIN_URL = "https://mjerenje.hep.hr"
 DOWNLOAD_DIR = "downloads"
 OUTPUT_FILE = "podaci.json"
 HISTORY_FILE = "povijest_salda.json"
+ARCHIVE_FILE = "kalendar_arhiva.json"
 
 # Tarifni parametri prema računu (HEPI bijeli / E-K-N-BIJ1, PDV 13%)
 CIJENA_OPSKRBA_VT = 0.097189
@@ -181,7 +183,6 @@ def download_hep_files(user: str, password: str, omm: str):
         # 2) Ako je portal otvorio tekući mjesec (npr. 01.2027), pokušaj skinuti i prethodni mjesec (npr. 12.2026)
         if "01.2027" in (dl1.suggested_filename or "") and _try_select_previous_month(page):
             try:
-                # Vrati na P+ za prethodni mjesec
                 dd = page.locator("ng-select").filter(has_text="P-").last
                 if dd.count() > 0:
                     dd.click(timeout=5000)
@@ -565,6 +566,140 @@ def read_xlsx_by_month(folder: str) -> dict[str, dict]:
     return {ym: _napravi_mjesecni_summary(ym, buckets[ym]) for ym in sorted(buckets.keys())}
 
 
+def _azuriraj_kalendar_arhivu(folder: str) -> dict:
+    """Učita kalendar_arhiva.json i ažurira satne (0-23) i dnevne vrijednosti iz .xlsx datoteka."""
+    arhiva: dict = {}
+    if os.path.exists(ARCHIVE_FILE):
+        try:
+            with open(ARCHIVE_FILE, "r", encoding="utf-8") as f:
+                loaded = json.load(f)
+                if isinstance(loaded, dict):
+                    arhiva = loaded
+        except Exception:
+            arhiva = {}
+
+    files = glob.glob(os.path.join(folder, "*.xlsx"))
+    # Grupiramo po (datum_str, obis_tip) da se isti interval ne zbroji dvaput unutar istog synca
+    # (npr. ako se datoteka za isti mjesec skine više puta)
+    interval_map: dict[tuple[str, str, str], float] = {}
+
+    for path in sorted(files):
+        wb = load_workbook(path, data_only=True)
+        ws = wb["Data"] if "Data" in wb.sheetnames else wb.active
+
+        headers = []
+        header_row_idx = None
+        for idx, row in enumerate(ws.iter_rows(values_only=True), start=1):
+            row_str = [str(c).strip() if c is not None else "" for c in row]
+            if any("datum" in c.lower() for c in row_str) and any(
+                "energija" in c.lower()
+                or "value" in c.lower()
+                or "vrijednost" in c.lower()
+                or "količina" in c.lower()
+                for c in row_str
+            ):
+                headers = row_str
+                header_row_idx = idx
+                break
+
+        if not headers:
+            continue
+
+        obis_col = next(
+            (i for i, h in enumerate(headers) if "obis" in h.lower() or "registar" in h.lower() or "šifra" in h.lower()),
+            None,
+        )
+        val_col = next((i for i, h in enumerate(headers) if "energija" in h.lower()), None)
+        if val_col is None:
+            val_col = next(
+                (
+                    i
+                    for i, h in enumerate(headers)
+                    if ("vrijednost" in h.lower() and "snaga" not in h.lower())
+                    or "value" in h.lower()
+                    or "količina" in h.lower()
+                ),
+                None,
+            )
+        datum_col = next((i for i, h in enumerate(headers) if "datum" in h.lower()), None)
+        vrijeme_col = next((i for i, h in enumerate(headers) if "vrijeme" in h.lower()), None)
+
+        if val_col is None:
+            continue
+
+        fname = os.path.basename(path)
+        for row in ws.iter_rows(min_row=header_row_idx + 1, values_only=True):
+            if not row or val_col >= len(row):
+                continue
+            val = parse_number(row[val_col])
+            raw_datum = row[datum_col] if datum_col is not None and datum_col < len(row) else None
+            raw_vrijeme = row[vrijeme_col] if vrijeme_col is not None and vrijeme_col < len(row) else None
+            dt = _parse_datum_time(raw_datum, raw_vrijeme)
+            if dt is None:
+                continue
+
+            obis = (
+                str(row[obis_col]).strip()
+                if obis_col is not None and obis_col < len(row) and row[obis_col]
+                else ""
+            )
+            is_minus = (
+                ("A-" in obis.upper())
+                or ("P-" in obis.upper())
+                or ("minus" in fname.lower())
+            )
+            smjer = "minus" if is_minus else "plus"
+
+            # HEP 15-min intervali: npr. 00:15..01:00 -> sat 0 (00:00-01:00)
+            total_min = dt.hour * 60 + dt.minute
+            if total_min == 0 and dt.second == 0:
+                hour_idx = 0
+            else:
+                hour_idx = max(0, min(23, (total_min - 1) // 60))
+
+            d = dt.date()
+            v_key = f"{dt.hour:02d}:{dt.minute:02d}:{dt.second:02d}"
+            interval_map[(d.isoformat(), smjer, f"{v_key}_{hour_idx}")] = val
+
+    # Sastavi satne i dnevne zbrojeve po datumu
+    dnevni_satni: dict[str, dict] = {}
+    for (d_iso, smjer, slot_key), val in interval_map.items():
+        hour_idx = int(slot_key.rsplit("_", 1)[1])
+        rec = dnevni_satni.setdefault(
+            d_iso,
+            {
+                "p_plus": [0.0] * 24,
+                "p_plus_ukupno": 0.0,
+                "p_minus": [0.0] * 24,
+                "p_minus_ukupno": 0.0,
+            },
+        )
+        if smjer == "minus":
+            rec["p_minus"][hour_idx] += val
+        else:
+            rec["p_plus"][hour_idx] += val
+
+    for d_iso, rec in sorted(dnevni_satni.items()):
+        # Preskoči nulti granični zapis (npr. 2027-01-01 00:00:00) ako nema nikakvog prometa
+        p_sum_raw = sum(rec["p_plus"])
+        m_sum_raw = sum(rec["p_minus"])
+        if d_iso.endswith("-01-01") and (p_sum_raw + m_sum_raw) == 0.0:
+            continue
+
+        rec["p_plus"] = [round(float(x), 4) for x in rec["p_plus"]]
+        rec["p_minus"] = [round(float(x), 4) for x in rec["p_minus"]]
+        rec["p_plus_ukupno"] = round(sum(rec["p_plus"]), 4)
+        rec["p_minus_ukupno"] = round(sum(rec["p_minus"]), 4)
+
+        y_s, m_s, d_s = d_iso.split("-")
+        arhiva.setdefault(y_s, {}).setdefault(m_s, {})[d_s] = rec
+
+    with open(ARCHIVE_FILE, "w", encoding="utf-8") as f:
+        json.dump(arhiva, f, ensure_ascii=False, indent=2, sort_keys=True)
+
+    return arhiva
+
+
 def _odaberi_aktivni_mjesec(monthly_summaries: dict[str, dict], povijest: dict) -> dict:
     mjeseci_sa_prometom = [
         ym
@@ -574,7 +709,6 @@ def _odaberi_aktivni_mjesec(monthly_summaries: dict[str, dict], povijest: dict) 
     if mjeseci_sa_prometom:
         return monthly_summaries[mjeseci_sa_prometom[-1]]
 
-    # Ako u aktualnom izvozu nema mjeseca sa stvarnim prometom, vrati zadnji mjesec iz povijesti koji ima promet
     for k in reversed(sorted(povijest.keys())):
         st = povijest[k]
         if isinstance(st, dict):
@@ -685,7 +819,6 @@ def _azuriraj_povijest_i_saldo(monthly_summaries: dict[str, dict]) -> tuple[dict
         except Exception:
             povijest = {}
 
-    # Očisti eventualne prazne mjesece (0.0 kWh) koji su nastali iz praznih redaka
     for k in [k for k, v in povijest.items() if isinstance(v, dict)]:
         p_old = float(povijest[k].get("preuzeto_kwh", 0.0) or 0.0)
         g_old = float(povijest[k].get("predano_kwh", 0.0) or 0.0)
@@ -741,6 +874,7 @@ def main():
 
     download_hep_files(user, password, omm)
     monthly_summaries = read_xlsx_by_month(DOWNLOAD_DIR)
+    _azuriraj_kalendar_arhivu(DOWNLOAD_DIR)
     povijest, ukupni_saldo = _azuriraj_povijest_i_saldo(monthly_summaries)
     active_summary = _odaberi_aktivni_mjesec(monthly_summaries, povijest)
 
