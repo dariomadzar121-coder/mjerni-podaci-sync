@@ -2,16 +2,16 @@
   "omm": "900237175",
   "mjesec": "2026-12",
   "zadnji_datum": "2026-12-31",
-  "potrosnja_kwh": 821.008,
+  "potrosnja_kwh": 821.46,
   "potrosnja_vt_kwh": 574.72,
-  "potrosnja_nt_kwh": 246.288,
+  "potrosnja_nt_kwh": 246.74,
   "proizvodnja_kwh": 121.351,
   "proizvodnja_vt_kwh": 121.351,
   "proizvodnja_nt_kwh": 0.0,
-  "razlika_plus_minus_kwh": 699.657,
-  "neto_kwh": 699.657,
+  "razlika_plus_minus_kwh": 700.109,
+  "neto_kwh": 700.109,
   "neto_vt_kwh": 453.369,
-  "neto_nt_kwh": 246.288,
+  "neto_nt_kwh": 246.74,
   "visak_kwh": 0.0,
   "visak_vt_kwh": 0.0,
   "visak_nt_kwh": 0.0,
@@ -19,20 +19,20 @@
   "cijena_nt_eur_kwh": 0.101266,
   "cijena_otkupa_eur_kwh": 0.077751,
   "trosak_vt_eur": 90.23,
-  "trosak_nt_eur": 24.94,
+  "trosak_nt_eur": 24.99,
   "fiksni_trosak_eur": 3.35,
-  "ukupni_trosak_sa_pdv_eur": 118.52,
+  "ukupni_trosak_sa_pdv_eur": 118.57,
   "otkup_vt_eur": 0.0,
   "otkup_nt_eur": 0.0,
   "otkup_ukupno_eur": 0.0,
-  "bilanca_eur": -118.52,
+  "bilanca_eur": -118.57,
   "izvori": [
     {
       "datoteka": "potrosnja_P_plus_prev.xlsx",
       "obis": "LP: A+_T0",
       "tarifa": "NT",
-      "kwh": 246.288,
-      "zapisa": 1239
+      "kwh": 246.74,
+      "zapisa": 1240
     },
     {
       "datoteka": "potrosnja_P_plus_prev.xlsx",
@@ -51,7 +51,7 @@
   ],
   "pocetni_saldo_eur": 219.48,
   "saldo_od_mjeseca": "2026-12",
-  "ukupni_saldo_eur": 97.56,
+  "ukupni_saldo_eur": 100.91,
   "ciklus": {
     "id": "2026-10_2027-03",
     "naziv": "Zimski ciklus",
@@ -281,14 +281,14 @@
     },
     "2026-12": {
       "zadnji_datum": "2026-12-31",
-      "preuzeto_kwh": 821.008,
+      "preuzeto_kwh": 821.46,
       "predano_kwh": 121.351,
-      "bilanca_eur": -118.52,
-      "trosak_eur": 118.52,
+      "bilanca_eur": -118.57,
+      "trosak_eur": 118.57,
       "otkup_eur": 0.0,
       "visak_kwh": 0.0,
-      "neto_kwh": 699.657
+      "neto_kwh": 700.109
     }
   },
-  "azurirano_utc": "2027-01-01T10:40:29.179084+00:00"
+  "azurirano_utc": "2027-01-01T11:52:38.206876+00:00"
 }
