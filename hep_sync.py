@@ -1,4 +1,3 @@
-
 import glob
 import json
 import os
@@ -40,6 +39,14 @@ LIMIT_CIKLU_PREUZETO_KWH = 3000.0
 POCETNI_CIKLU_PREUZETO_KWH: dict[str, float] = {}
 
 
+def _wait_portal_settled(page, ms: int = 2000):
+    page.wait_for_timeout(ms)
+    try:
+        page.wait_for_load_state("networkidle", timeout=8000)
+    except Exception:
+        pass
+
+
 def _find_download_button(page):
     p_select = page.locator("ng-select").filter(has_text="P+").last
     if p_select.count() == 0:
@@ -58,46 +65,43 @@ def _find_download_button(page):
     )
 
 
-def _click_p_minus_and_download(page, suffix: str = ""):
+def _select_register_and_download(page, register_label: str, filename: str, label_log: str):
     dropdown = page.locator("ng-select").filter(has_text="P+").last
     if dropdown.count() == 0:
         dropdown = page.locator("ng-select").filter(has_text="P-").last
     if dropdown.count() == 0:
         dropdown = page.locator("ng-select").last
     if dropdown.count() == 0:
-        print("Napomena kod P-: nije pronađen ng-select za odabir P-.")
+        print(f"Napomena kod {register_label}: nije pronađen ng-select.")
         return
 
-    dropdown.scroll_into_view_if_needed(timeout=5000)
-    dropdown.click(timeout=8000)
-    page.wait_for_timeout(600)
+    current_txt = (dropdown.inner_text() or "").strip()
+    if register_label not in current_txt:
+        dropdown.scroll_into_view_if_needed(timeout=5000)
+        dropdown.click(timeout=8000)
+        page.wait_for_timeout(600)
 
-    option = (
-        page.locator(".ng-dropdown-panel .ng-option, [role='option'], .ng-option")
-        .filter(has_text="P-")
-        .first
-    )
-    if option.count() == 0:
-        page.keyboard.press("ArrowDown")
-        page.wait_for_timeout(300)
-        page.keyboard.press("Enter")
-    else:
-        option.click(timeout=8000)
+        option = (
+            page.locator(".ng-dropdown-panel .ng-option, [role='option'], .ng-option")
+            .filter(has_text=register_label)
+            .first
+        )
+        if option.count() == 0:
+            page.keyboard.press("ArrowDown")
+            page.wait_for_timeout(300)
+            page.keyboard.press("Enter")
+        else:
+            option.click(timeout=8000)
 
-    page.wait_for_timeout(3500)
-    try:
-        page.wait_for_load_state("networkidle", timeout=8000)
-    except Exception:
-        pass
+        _wait_portal_settled(page, 3500)
 
     btn = _find_download_button(page)
     btn.wait_for(state="visible", timeout=20000)
-    with page.expect_download(timeout=25000) as dl2_info:
+    with page.expect_download(timeout=25000) as dl_info:
         btn.click()
-    dl2 = dl2_info.value
-    fname = f"proizvodnja_P_minus{suffix}.xlsx"
-    dl2.save_as(os.path.join(DOWNLOAD_DIR, fname))
-    print(f"Skinuto P-{suffix}:", dl2.suggested_filename)
+    dl = dl_info.value
+    dl.save_as(os.path.join(DOWNLOAD_DIR, filename))
+    print(f"Skinuto {label_log}:", dl.suggested_filename)
 
 
 def _try_select_previous_month(page) -> bool:
@@ -121,11 +125,7 @@ def _try_select_previous_month(page) -> bool:
                     opt = page.locator(".ng-dropdown-panel .ng-option, [role='option'], .ng-option").filter(has_text=t).first
                     if opt.count() > 0:
                         opt.click(timeout=5000)
-                        page.wait_for_timeout(3000)
-                        try:
-                            page.wait_for_load_state("networkidle", timeout=8000)
-                        except Exception:
-                            pass
+                        _wait_portal_settled(page, 3500)
                         print("Odabran prethodni mjesec na portalu:", t)
                         return True
                 page.keyboard.press("Escape")
@@ -143,6 +143,9 @@ def download_hep_files(user: str, password: str, omm: str):
             pass
 
     target_omm = omm.strip().lstrip("0")
+    today = datetime.now(timezone.utc).date()
+    current_ym_dot = f"{today.month:02d}.{today.year}"
+    current_ym_dash = f"{today.year}-{today.month:02d}"
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
@@ -153,20 +156,20 @@ def download_hep_files(user: str, password: str, omm: str):
         page.locator('input[type="text"], input[name*="user"], input[id*="user"]').first.fill(user)
         page.locator('input[type="password"]').first.fill(password)
         page.locator('button[type="submit"], input[type="submit"]').first.click()
-        page.wait_for_load_state("networkidle")
+        _wait_portal_settled(page, 2500)
 
         page.get_by_text("Datum", exact=False).first.wait_for(timeout=20000)
-        page.wait_for_timeout(2000)
+        _wait_portal_settled(page, 2500)
 
         omm_item = page.locator(f"text=/{target_omm}/").first
         if omm_item.count() > 0:
             try:
                 omm_item.click(timeout=5000)
-                page.wait_for_timeout(1500)
+                _wait_portal_settled(page, 2500)
             except Exception:
                 pass
 
-        # 1) Zadani pogled na portalu
+        # 1) Zadani pogled na portalu (P+ pa P-)
         download_btn = _find_download_button(page)
         download_btn.wait_for(state="visible", timeout=15000)
         with page.expect_download(timeout=25000) as dl1_info:
@@ -176,28 +179,25 @@ def download_hep_files(user: str, password: str, omm: str):
         print("Skinuto P+:", dl1.suggested_filename)
 
         try:
-            _click_p_minus_and_download(page)
+            _select_register_and_download(page, "P-", "proizvodnja_P_minus.xlsx", "P-")
         except Exception as e:
             print("Napomena kod P-:", e)
 
-        # 2) Ako je portal otvorio tekući mjesec (npr. 01.2027), pokušaj skinuti i prethodni mjesec (npr. 12.2026)
-        if "01.2027" in (dl1.suggested_filename or "") and _try_select_previous_month(page):
+        # 2) Ako je na portalu otvoren tekući mjesec, pokušaj povući i prethodni mjesec
+        fname1 = dl1.suggested_filename or ""
+        is_current_month_view = (
+            current_ym_dot in fname1
+            or current_ym_dash in fname1
+            or today.day <= 5
+        )
+        if is_current_month_view and _try_select_previous_month(page):
             try:
-                dd = page.locator("ng-select").filter(has_text="P-").last
-                if dd.count() > 0:
-                    dd.click(timeout=5000)
-                    page.wait_for_timeout(400)
-                    opt_p = page.locator(".ng-dropdown-panel .ng-option, [role='option'], .ng-option").filter(has_text="P+").first
-                    if opt_p.count() > 0:
-                        opt_p.click(timeout=5000)
-                        page.wait_for_timeout(2500)
-                btn_prev = _find_download_button(page)
-                with page.expect_download(timeout=25000) as dl_prev_info:
-                    btn_prev.click()
-                dl_prev = dl_prev_info.value
-                dl_prev.save_as(os.path.join(DOWNLOAD_DIR, "potrosnja_P_plus_prev.xlsx"))
-                print("Skinuto P+ (prethodni mjesec):", dl_prev.suggested_filename)
-                _click_p_minus_and_download(page, suffix="_prev")
+                _select_register_and_download(
+                    page, "P+", "potrosnja_P_plus_prev.xlsx", "P+ (prethodni mjesec)"
+                )
+                _select_register_and_download(
+                    page, "P-", "proizvodnja_P_minus_prev.xlsx", "P- (prethodni mjesec)"
+                )
             except Exception as e:
                 print("Napomena kod prethodnog mjeseca:", e)
 
@@ -511,6 +511,9 @@ def read_xlsx_by_month(folder: str) -> dict[str, dict]:
             continue
 
         fname = os.path.basename(path)
+        file_min_d: date | None = None
+        file_max_d: date | None = None
+
         for row in ws.iter_rows(min_row=header_row_idx + 1, values_only=True):
             if not row or val_col >= len(row):
                 continue
@@ -525,10 +528,15 @@ def read_xlsx_by_month(folder: str) -> dict[str, dict]:
                     unrecognized_logged += 1
                 continue
 
+            d = dt.date()
+            if file_min_d is None or d < file_min_d:
+                file_min_d = d
+            if file_max_d is None or d > file_max_d:
+                file_max_d = d
+
             if val == 0.0:
                 continue
 
-            d = dt.date()
             ym = f"{d.year:04d}-{d.month:02d}"
             b = ensure_bucket(ym)
             if b["zadnji_datum"] is None or d > b["zadnji_datum"]:
@@ -563,6 +571,8 @@ def read_xlsx_by_month(folder: str) -> dict[str, dict]:
                 else:
                     b["p_vt"] += val
 
+        print(f"Datoteka {fname}: raspon datuma {file_min_d} .. {file_max_d}")
+
     return {ym: _napravi_mjesecni_summary(ym, buckets[ym]) for ym in sorted(buckets.keys())}
 
 
@@ -579,8 +589,6 @@ def _azuriraj_kalendar_arhivu(folder: str) -> dict:
             arhiva = {}
 
     files = glob.glob(os.path.join(folder, "*.xlsx"))
-    # Grupiramo po (datum_str, obis_tip) da se isti interval ne zbroji dvaput unutar istog synca
-    # (npr. ako se datoteka za isti mjesec skine više puta)
     interval_map: dict[tuple[str, str, str], float] = {}
 
     for path in sorted(files):
@@ -650,7 +658,6 @@ def _azuriraj_kalendar_arhivu(folder: str) -> dict:
             )
             smjer = "minus" if is_minus else "plus"
 
-            # HEP 15-min intervali: npr. 00:15..01:00 -> sat 0 (00:00-01:00)
             total_min = dt.hour * 60 + dt.minute
             if total_min == 0 and dt.second == 0:
                 hour_idx = 0
@@ -661,7 +668,6 @@ def _azuriraj_kalendar_arhivu(folder: str) -> dict:
             v_key = f"{dt.hour:02d}:{dt.minute:02d}:{dt.second:02d}"
             interval_map[(d.isoformat(), smjer, f"{v_key}_{hour_idx}")] = val
 
-    # Sastavi satne i dnevne zbrojeve po datumu
     dnevni_satni: dict[str, dict] = {}
     for (d_iso, smjer, slot_key), val in interval_map.items():
         hour_idx = int(slot_key.rsplit("_", 1)[1])
@@ -680,7 +686,6 @@ def _azuriraj_kalendar_arhivu(folder: str) -> dict:
             rec["p_plus"][hour_idx] += val
 
     for d_iso, rec in sorted(dnevni_satni.items()):
-        # Preskoči nulti granični zapis (npr. 2027-01-01 00:00:00) ako nema nikakvog prometa
         p_sum_raw = sum(rec["p_plus"])
         m_sum_raw = sum(rec["p_minus"])
         if d_iso.endswith("-01-01") and (p_sum_raw + m_sum_raw) == 0.0:
@@ -818,12 +823,6 @@ def _azuriraj_povijest_i_saldo(monthly_summaries: dict[str, dict]) -> tuple[dict
                     povijest = loaded
         except Exception:
             povijest = {}
-
-    for k in [k for k, v in povijest.items() if isinstance(v, dict)]:
-        p_old = float(povijest[k].get("preuzeto_kwh", 0.0) or 0.0)
-        g_old = float(povijest[k].get("predano_kwh", 0.0) or 0.0)
-        if (p_old + g_old) == 0.0 and str(k) >= "2027-01":
-            del povijest[k]
 
     for ym, m_sum in sorted(monthly_summaries.items()):
         novi_p = float(m_sum["potrosnja_kwh"])
