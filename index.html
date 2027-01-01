@@ -200,6 +200,7 @@
       border-radius: 14px;
       overflow: hidden;
       border: 1px solid var(--border);
+      margin-top: 14px;
     }
     th, td {
       padding: 10px 10px;
@@ -393,49 +394,7 @@
       </div>
     </div>
 
-    <table>
-      <thead>
-        <tr>
-          <th>Stavka</th>
-          <th class="num">VT</th>
-          <th class="num">NT</th>
-          <th class="num">Ukupno</th>
-          <th class="num">Iznos</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td>Preuzeto (P+)</td>
-          <td class="num" id="t-pplus-vt">0,000</td>
-          <td class="num" id="t-pplus-nt">0,000</td>
-          <td class="num" id="t-pplus-tot">0,000</td>
-          <td class="num">—</td>
-        </tr>
-        <tr>
-          <td>Predano (P-)</td>
-          <td class="num" id="t-pminus-vt">0,000</td>
-          <td class="num" id="t-pminus-nt">0,000</td>
-          <td class="num" id="t-pminus-tot">0,000</td>
-          <td class="num">—</td>
-        </tr>
-        <tr>
-          <td><strong>Neto (P+ − P-)</strong></td>
-          <td class="num" id="t-net-vt">0,000</td>
-          <td class="num" id="t-net-nt">0,000</td>
-          <td class="num" id="t-net-tot">0,000</td>
-          <td class="num" id="t-net-eur">0,00 €</td>
-        </tr>
-        <tr id="row-visak" style="display: none;">
-          <td class="green"><strong>Višak (P- − P+)</strong></td>
-          <td class="num green" id="t-vis-vt">0,000</td>
-          <td class="num green" id="t-vis-nt">0,000</td>
-          <td class="num green" id="t-vis-tot">0,000</td>
-          <td class="num green" id="t-vis-eur">+0,00 €</td>
-        </tr>
-      </tbody>
-    </table>
-
-    <!-- Sekcija: Godina -> Mjesec -> Dan (stupci za mjesece/dane, krivulja s povlačenjem za sate) -->
+    <!-- Sekcija: Godina -> Mjesec -> Dan s grafom (iznad tablice VT/NT) -->
     <div class="arhiva-section" id="arhiva-section">
       <div class="arhiva-header">
         <div class="arhiva-title" id="arhiva-naslov">Graf pretrage (Godina → Mjesec → Dan)</div>
@@ -482,6 +441,49 @@
         </div>
       </div>
     </div>
+
+    <!-- Tablica Stavka / VT / NT / Ukupno / Iznos skroz na dnu -->
+    <table>
+      <thead>
+        <tr>
+          <th>Stavka</th>
+          <th class="num">VT</th>
+          <th class="num">NT</th>
+          <th class="num">Ukupno</th>
+          <th class="num">Iznos</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Preuzeto (P+)</td>
+          <td class="num" id="t-pplus-vt">0,000</td>
+          <td class="num" id="t-pplus-nt">0,000</td>
+          <td class="num" id="t-pplus-tot">0,000</td>
+          <td class="num">—</td>
+        </tr>
+        <tr>
+          <td>Predano (P-)</td>
+          <td class="num" id="t-pminus-vt">0,000</td>
+          <td class="num" id="t-pminus-nt">0,000</td>
+          <td class="num" id="t-pminus-tot">0,000</td>
+          <td class="num">—</td>
+        </tr>
+        <tr>
+          <td><strong>Neto (P+ − P-)</strong></td>
+          <td class="num" id="t-net-vt">0,000</td>
+          <td class="num" id="t-net-nt">0,000</td>
+          <td class="num" id="t-net-tot">0,000</td>
+          <td class="num" id="t-net-eur">0,00 €</td>
+        </tr>
+        <tr id="row-visak" style="display: none;">
+          <td class="green"><strong>Višak (P- − P+)</strong></td>
+          <td class="num green" id="t-vis-vt">0,000</td>
+          <td class="num green" id="t-vis-nt">0,000</td>
+          <td class="num green" id="t-vis-tot">0,000</td>
+          <td class="num green" id="t-vis-eur">+0,00 €</td>
+        </tr>
+      </tbody>
+    </table>
 
     <div class="footer">
       <span id="status-text">Učitavanje...</span>
@@ -1078,7 +1080,6 @@
         satBarEl.classList.remove("is-visible");
         wrapBox.classList.remove("is-scrubbing");
       } else if (g && m && d) {
-        // Odabrana godina + mjesec + dan -> iscrtani linijski graf po satima (00:00 - 23:00)
         jeSatniMod = true;
         naslovEl.textContent = `Potrošnja i proizvodnja po satima — ${d}.${m}.${g}.`;
         razinaEl.textContent = `Povuci po grafu za očitanje trenutnih vrijednosti (00:00–23:00)`;
@@ -1096,7 +1097,6 @@
           predanoSeries.push(Number(mArr[h] ?? 0));
         }
       } else if (g && m) {
-        // Odabrana godina + mjesec (dan na "—") -> stupčasti graf po danima
         naslovEl.textContent = `Potrošnja i proizvodnja po danima — ${m}.${g}.`;
         razinaEl.textContent = `Odabrano: ${m}.${g}. (po danima · Dan: —)`;
         sirinaPoStupcu = 44;
@@ -1112,7 +1112,6 @@
           predanoSeries.push(+u.minus.toFixed(3));
         }
       } else {
-        // Samo godina odabrana (mjesec i dan na "—") -> stupčasti graf po mjesecima
         naslovEl.textContent = `Potrošnja i proizvodnja po mjesecima — ${g}. godina`;
         razinaEl.textContent = `Odabrano: ${g}. godina (po mjesecima · Mjesec: — · Dan: —)`;
         sirinaPoStupcu = 68;
