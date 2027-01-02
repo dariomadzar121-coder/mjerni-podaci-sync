@@ -262,5 +262,17 @@
     "trosak_eur": 118.57,
     "visak_kwh": 0.0,
     "zadnji_datum": "2026-12-31"
+  },
+  "2027-01": {
+    "bilanca_eur": -6.56,
+    "max_snaga_minus_kw": 1.768,
+    "max_snaga_plus_kw": 3.948,
+    "neto_kwh": 22.207,
+    "otkup_eur": 0.0,
+    "predano_kwh": 6.804,
+    "preuzeto_kwh": 29.011,
+    "trosak_eur": 6.56,
+    "visak_kwh": 0.0,
+    "zadnji_datum": "2027-01-01"
   }
 }
